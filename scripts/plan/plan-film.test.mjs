@@ -136,11 +136,16 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
   const ids = blocks.map((b) => b.id);
   assert.deepEqual([...ids].sort(), [
     "bg.gradient",
+    "bg.paper",
+    "bg.sky",
     "bg.solid",
+    "char.crowd",
     "char.doodle",
     "char.silhouette",
     "char.stickman",
+    "fx.doodle",
     "media.image",
+    "prop.icon",
     "type.kinetic",
   ]);
   assert.ok(ids.every((id) => !id.startsWith("legacy.")));

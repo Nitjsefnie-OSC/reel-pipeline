@@ -232,3 +232,29 @@ export const hash01 = (n: number): number => {
 /** Eyes shut for 3 frames every 110; the seed puts figures out of step, and frame 0 (poster, thumbnail) is never shut. */
 export const blinking = (frame: number, seed: number): boolean =>
   (frame + 3 + ((Math.abs(Math.round(seed)) * 37) % 100)) % 110 < 3;
+
+export type CrowdSlot = { i: number; row: number; x: number; depth: number };
+
+/**
+ * Where each crowd figure stands: `count` figures over `rows` rows (row 0 at the front), x from -0.5 to 0.5 across
+ * the crowd's width. depth: 1 at the front, smaller behind.
+ * Back rows first, so the front row draws over them.
+ */
+export function crowdSlots(count: number, rows: number): CrowdSlot[] {
+  const n = Math.max(0, Math.min(400, Math.floor(count)));
+  const r = Math.max(1, Math.min(n || 1, Math.floor(rows)));
+  const perRow = Math.ceil(n / r);
+  const slots: CrowdSlot[] = [];
+  for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / perRow);
+    const inRow = Math.min(perRow, n - row * perRow);
+    const col = i - row * perRow;
+    // a full odd row sits in the gaps of the row in front (one slot width in from each edge); a short row is centred
+    const x =
+      row % 2 && inRow === perRow
+        ? (col + 0.5) / perRow - 0.5
+        : (col - (inRow - 1) / 2) / Math.max(1, perRow - 1);
+    slots.push({ i, row, x, depth: 0.85 ** row });
+  }
+  return slots.sort((a, b) => b.row - a.row || a.i - b.i);
+}

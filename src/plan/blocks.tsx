@@ -12,6 +12,13 @@ import { ReelComposition } from "../Composition";
 import { REEL_FPS } from "../theme";
 import { KineticLine, ThemeProvider } from "../kit/motion";
 import { CharacterLayer, type CharStyle } from "./char2d/Character";
+import {
+  CrowdLayer,
+  DoodleLayer,
+  IconLayer,
+  PaperLayer,
+  SkyLayer,
+} from "./char2d/scene";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
@@ -188,6 +195,14 @@ const CharBlock =
     />
   );
 
+/** A scene block (src/plan/char2d/scene.tsx) that needs only its params over the defaults. */
+const ParamsBlock =
+  (
+    id: string,
+    Layer: React.FC<{ params: Record<string, unknown> }>,
+  ): React.FC<BlockProps> =>
+  ({ params }) => <Layer params={paramsOf(id, params)} />;
+
 const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.solid": SolidBg,
   "bg.gradient": GradientBg,
@@ -196,6 +211,11 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "char.stickman": CharBlock("stickman"),
   "char.doodle": CharBlock("doodle"),
   "char.silhouette": CharBlock("silhouette"),
+  "char.crowd": ParamsBlock("char.crowd", CrowdLayer),
+  "prop.icon": ParamsBlock("prop.icon", IconLayer),
+  "bg.sky": ParamsBlock("bg.sky", SkyLayer),
+  "bg.paper": ParamsBlock("bg.paper", PaperLayer),
+  "fx.doodle": ParamsBlock("fx.doodle", DoodleLayer),
 };
 sameIds(
   shared.blocks.map((b) => b.id),

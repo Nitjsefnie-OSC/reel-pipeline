@@ -64,6 +64,68 @@
         "outfit": "plain",
         "headwear": "none"
       }
+    },
+    {
+      "id": "char.crowd",
+      "params": {
+        "look": "stickman",
+        "count": 12,
+        "rows": 2,
+        "x": 0.5,
+        "y": 0.85,
+        "w": 0.72,
+        "scale": 0.45,
+        "color": "#1C1C1E",
+        "pose": "stand",
+        "highlight": [],
+        "highlightColor": "#C2410C",
+        "highlightPose": "wave"
+      }
+    },
+    {
+      "id": "prop.icon",
+      "params": {
+        "name": "lightbulb",
+        "x": 0.5,
+        "y": 0.5,
+        "size": 0.18,
+        "color": "#1C1C1E",
+        "weight": 6,
+        "solid": false,
+        "at": 0
+      }
+    },
+    {
+      "id": "bg.sky",
+      "params": {
+        "preset": "dusk",
+        "top": "",
+        "bottom": "",
+        "body": "moon",
+        "bodyX": 0.72,
+        "bodyY": 0.2,
+        "stars": 60,
+        "ground": "#0E0E12",
+        "groundHeight": 0.14
+      }
+    },
+    {
+      "id": "bg.paper",
+      "params": { "color": "#F6F3EC", "grain": 0.5 }
+    },
+    {
+      "id": "fx.doodle",
+      "params": {
+        "kind": "underline",
+        "x": 0.5,
+        "y": 0.5,
+        "w": 0.5,
+        "h": 0.08,
+        "at": 0,
+        "dur": 0.6,
+        "color": "#1C1C1E",
+        "weight": 8
+      }
     }
   ]
 }

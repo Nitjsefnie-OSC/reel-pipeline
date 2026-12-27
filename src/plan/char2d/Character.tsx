@@ -20,7 +20,7 @@ const LOOK: Record<
 > = {
   stickman: { headR: 25, line: 9, torso: 9, wobble: 0 },
   doodle: { headR: 30, line: 5, torso: 5, wobble: 1 },
-  silhouette: { headR: 21, line: 14, torso: 0, wobble: 0 },
+  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0 },
 };
 
 const f = (n: number) => n.toFixed(1);
@@ -191,7 +191,7 @@ const Garments: React.FC<{
       )}
       {c.headwear === "scarf" && (
         <path
-          d={`M${f(s.head.x - r * 1.15)},${f(s.head.y)} A${r * 1.15},${r * 1.2} 0 0 1 ${f(s.head.x + r * 1.15)},${f(s.head.y)} L${f(s.shoulder.x + 22)},${f(s.shoulder.y + 8)} L${f(s.shoulder.x - 22)},${f(s.shoulder.y + 8)} Z`}
+          d={`M${f(s.head.x - r * 1.2)},${f(s.head.y)} A${r * 1.2},${r * 1.25} 0 0 1 ${f(s.head.x + r * 1.2)},${f(s.head.y)} Q${f(s.head.x + r * 1.15)},${f(s.head.y + r)} ${f(s.head.x + r * 0.8)},${f(s.head.y + r * 1.2)} Q${f(s.shoulder.x + 20)},${f(s.shoulder.y - 2)} ${f(s.shoulder.x + 23)},${f(s.shoulder.y + 14)} L${f(s.shoulder.x - 23)},${f(s.shoulder.y + 14)} Q${f(s.shoulder.x - 20)},${f(s.shoulder.y - 2)} ${f(s.head.x - r * 0.8)},${f(s.head.y + r * 1.2)} Q${f(s.head.x - r * 1.15)},${f(s.head.y + r)} ${f(s.head.x - r * 1.2)},${f(s.head.y)} Z`}
         />
       )}
       {c.headwear === "cap" && (

@@ -8,6 +8,7 @@ import {
   POSES,
   TWEEN_SEC,
   charParams,
+  crowdSlots,
   easeOutBack,
   poseAt,
   skeleton,
@@ -144,4 +145,50 @@ test("blink: never on frame 0 whatever the seed, 3 frames in every 110", () => {
     const shut = [...Array(110).keys()].filter((f) => blinking(f, seed));
     assert.equal(shut.length, 3, `seed ${seed}`);
   }
+});
+
+test("crowd: every figure once, back rows first and smaller, rows centred", () => {
+  const slots = crowdSlots(15, 3);
+  assert.equal(slots.length, 15);
+  assert.deepEqual(
+    slots.map((s) => s.i).sort((a, b) => a - b),
+    [...Array(15).keys()],
+  );
+  assert.deepEqual(
+    slots.map((s) => s.row),
+    [2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
+  );
+  const front = slots.filter((s) => s.row === 0).map((s) => s.x);
+  assert.deepEqual(front, [-0.5, -0.25, 0, 0.25, 0.5]);
+  assert.ok(slots[0].depth < slots[14].depth);
+  assert.deepEqual(crowdSlots(1, 3), [{ i: 0, row: 0, x: 0, depth: 1 }]);
+  assert.deepEqual(crowdSlots(-4, 2), []);
+  assert.equal(crowdSlots(10_000, 2).length, 400); // capped
+  for (const [n, rows] of [
+    [4, 2],
+    [6, 3],
+    [5, 2],
+    [15, 3],
+  ]) {
+    const all = crowdSlots(n, rows);
+    assert.ok(
+      all.every((s) => Math.abs(s.x) <= 0.5),
+      `${n}/${rows} inside the crowd's width`,
+    );
+    for (const r of new Set(all.map((s) => s.row))) {
+      const xs = all.filter((s) => s.row === r).map((s) => s.x);
+      const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+      assert.ok(Math.abs(mean) < 1e-9, `${n}/${rows} row ${r} is centred`);
+    }
+  }
+  assert.deepEqual(
+    crowdSlots(4, 2).map((s) => s.x),
+    [-0.25, 0.25, -0.5, 0.5],
+  ); // the back row stands in the gaps
+});
+
+test("blocks.json: the scene blocks are listed with defaults", () => {
+  const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
+  for (const id of "prop.icon bg.sky bg.paper fx.doodle char.crowd".split(" "))
+    assert.ok(blocks.find((b) => b.id === id)?.params, id);
 });
