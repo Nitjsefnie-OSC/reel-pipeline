@@ -234,6 +234,39 @@ def test_an_edited_voice_line_reaches_the_storyboard() -> None:
     assert scene["say"] == "New line." and scene["scene"] == "stat"  # the block name is the scene type
 
 
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda shot: shot["layers"].append({"block": "legacy.stat"}),  # two layers
+        lambda shot: shot.update(id="s2"),  # not numeric
+        lambda shot: shot.update(layers=[]),
+        lambda shot: shot["layers"][0]["params"].update(say="x"),  # params clash with the shot
+    ],
+)
+def test_export_refuses_what_a_storyboard_cannot_hold(change: Any) -> None:
+    from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
+
+    p = storyboard_to_plan(json.loads(FIXTURE.read_text("utf8")), aspect="9:16")
+    change(p["shots"][0])
+    with pytest.raises(ValueError, match=r"storyboard scene|must not hold"):
+        plan_to_storyboard(p)
+
+
+def test_import_takes_the_storyboards_aspect_and_fails_cleanly(tmp_path: Path) -> None:
+    sb = tmp_path / "storyboard.json"
+    data = json.loads(FIXTURE.read_text("utf8"))
+    sb.write_text(json.dumps(data), "utf8")
+    run = [sys.executable, "-m", "studio_api.plan", "import", str(sb)]
+    assert subprocess.run(run, capture_output=True).returncode == 0
+    plan_json = json.loads((tmp_path / "plan.json").read_text("utf8"))
+    assert plan_json["format"]["aspect"] == data["story"]["format"] == "16:9"
+    (tmp_path / "plan.json").rename(tmp_path / "plan.v0.json")
+    for args in ([str(sb), "16x9"], [str(tmp_path / "missing.json")]):
+        out = subprocess.run([*run[:-1], *args], capture_output=True, text=True)
+        assert out.returncode == 2 and "cannot import" in out.stdout and "Traceback" not in out.stderr
+    assert not (tmp_path / "plan.json").exists()
+
+
 def test_import_writes_plan_json_and_never_overwrites(tmp_path: Path) -> None:
     sb = tmp_path / "storyboard.json"
     sb.write_text(FIXTURE.read_text("utf8"), "utf8")

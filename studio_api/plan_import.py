@@ -11,6 +11,7 @@ from typing import Any
 
 from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
 
+ASPECTS = ("9:16", "16:9", "1:1", "4:5")  # PlanFormat.aspect
 WORDS_PER_SEC = 2.5  # as scripts/studio/copy.mjs (a test keeps them equal)
 SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives in the block name
 
@@ -51,15 +52,21 @@ def storyboard_to_plan(sb: dict[str, Any], aspect: str) -> dict[str, Any]:
 def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
     scenes = []
     for shot in plan["shots"]:
-        legacy = shot["layers"][0]
-        if not legacy["block"].startswith("legacy."):
-            raise ValueError(f"shot {shot['id']} is not a storyboard scene ({legacy['block']})")
+        layers = shot.get("layers", [])
+        legacy: dict[str, Any] = layers[0] if len(layers) == 1 else {"block": ""}
+        if not legacy["block"].startswith("legacy.") or not str(shot["id"]).isdigit():
+            raise ValueError(
+                f"shot {shot['id']} is not a storyboard scene: needs a numeric id and one legacy layer"
+            )
+        clash = {"id", "scene", *SHOT_KEYS} & set(legacy.get("params", {}))
+        if clash:
+            raise ValueError(f"shot {shot['id']}: params must not hold {sorted(clash)} (the shot owns them)")
         scene = {
             "id": int(shot["id"]),
             "say": shot["say"],
             "proves": shot["proves"],
             "scene": legacy["block"].removeprefix("legacy."),
-            **legacy["params"],
+            **legacy.get("params", {}),
         }
         if "beat" in shot:
             scene["beat"] = shot["beat"]

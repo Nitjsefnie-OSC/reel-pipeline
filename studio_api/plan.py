@@ -81,24 +81,34 @@ def plan_problems(plan: Plan) -> list[str]:
     return problems
 
 
-def import_storyboard(path: Path, aspect: str) -> int:
-    from studio_api.plan_import import storyboard_to_plan
+def import_storyboard(path: Path, aspect: str | None) -> int:
+    from studio_api.plan_import import ASPECTS, storyboard_to_plan
 
     out = path.with_name("plan.json")
     if out.exists():
         print(f"{out} exists: not overwritten")
         return 2
-    data = storyboard_to_plan(json.loads(path.read_text("utf8")), aspect)
-    load_plan(data)  # refuse to write a plan that does not validate
+    try:
+        sb = json.loads(path.read_text("utf8"))
+        if aspect is None:  # the storyboard's own aspect, then the project's, then vertical
+            project = path.with_name("project.json")
+            known = [sb.get("story", {}).get("format")]
+            known += [json.loads(project.read_text("utf8")).get("format")] if project.exists() else []
+            aspect = next((a for a in known if a in ASPECTS), "9:16")
+        data = storyboard_to_plan(sb, aspect)
+        load_plan(data)  # refuse to write a plan that does not validate
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"cannot import {path}: {type(e).__name__}: {e}")
+        return 2
     with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    print(out)
+    print(f"{out} ({aspect})")
     return 0
 
 
 def main(argv: list[str]) -> int:
     if len(argv) in (2, 3) and argv[0] == "import":
-        return import_storyboard(Path(argv[1]), argv[2] if len(argv) == 3 else "9:16")
+        return import_storyboard(Path(argv[1]), argv[2] if len(argv) == 3 else None)
     if len(argv) != 2 or argv[0] != "check":
         print(__doc__)
         return 2
