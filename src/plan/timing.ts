@@ -1,19 +1,26 @@
-/** Plan timing, kept free of Remotion imports so `node --test` runs it (scripts/plan/plan-film.test.mjs). */
+/** Plan timing, kept free of Remotion imports (theme.ts has none either) so `node --test` runs it (scripts/plan/plan-film.test.mjs). */
+import {
+  REEL_FPS,
+  REEL_HEIGHT,
+  REEL_WIDTH,
+  WIDESCREEN_HEIGHT,
+  WIDESCREEN_WIDTH,
+} from "../theme.ts";
 import type { Plan, PlanAspect } from "./types";
 
 export type ShotRange = { id: string; from: number; durationInFrames: number };
 
 const CANVAS: Record<PlanAspect, { width: number; height: number }> = {
-  "9:16": { width: 1080, height: 1920 },
-  "16:9": { width: 1920, height: 1080 },
-  "1:1": { width: 1080, height: 1080 },
-  "4:5": { width: 1080, height: 1350 },
+  "9:16": { width: REEL_WIDTH, height: REEL_HEIGHT },
+  "16:9": { width: WIDESCREEN_WIDTH, height: WIDESCREEN_HEIGHT },
+  "1:1": { width: REEL_WIDTH, height: REEL_WIDTH },
+  "4:5": { width: REEL_WIDTH, height: (REEL_WIDTH * 5) / 4 },
 };
 
 export const canvasFor = (aspect: PlanAspect) => CANVAS[aspect];
 
 export const planFps = (plan: Pick<Plan, "format">): number =>
-  plan.format.fps ?? 30;
+  plan.format.fps ?? REEL_FPS;
 
 /** Each shot's frame range, back to back (cuts only), and the film's length (at least 1 frame). */
 export function planTiming(plan: Pick<Plan, "format" | "music" | "shots">): {
