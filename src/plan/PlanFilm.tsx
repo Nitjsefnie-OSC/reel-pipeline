@@ -10,7 +10,8 @@ import { Block } from "./blocks";
 import { canvasFor, planFps, planTiming } from "./timing";
 import type { Plan, PlanFilmProps } from "./types";
 
-/** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order. */
+/** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order
+ * (a legacy layer is opaque: it hides the layers under it). */
 export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
   const { width, height } = useVideoConfig();
   const timing = planTiming(plan);

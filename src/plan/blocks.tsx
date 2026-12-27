@@ -19,13 +19,6 @@ export type BlockProps = {
   aspect: PlanAspect;
 };
 
-/**
- * A storyboard scene (an imported `legacy.<scene>` layer: params hold the scene's fields, `screen` its content),
- * drawn by the Reel composition as a one-scene video in the studio's look: same backdrop, camera and scene component.
- * shortcut: no compose.mjs pass (asset renaming, example timing, footage, 3D model fields, polish), no header,
- * captions, voice or sound effects; 1:1 and 4:5 get the 9:16 layout;
- * scene animations are timed for 30 fps. Upgrade when plans render real projects (issue #339).
- */
 /** The studio's own top-level look for a fresh project (topLevel() in scripts/studio/compose.mjs), minus voice, music and brand. */
 const STUDIO_LOOK = {
   aesthetic: "cloud-os",
@@ -42,9 +35,27 @@ const STUDIO_LOOK = {
   sfx: false, // a plan asks for its sound itself
 } as const;
 
+const warned = new Set<string>();
+const warnOnce = (message: string) => {
+  if (warned.has(message)) return;
+  warned.add(message);
+  console.warn(`PlanFilm: ${message}`);
+};
+
+/**
+ * A storyboard scene (an imported `legacy.<scene>` layer: params hold the scene's fields, `screen` its content),
+ * drawn by the Reel composition as a one-scene video in the studio's look: same backdrop, camera and scene component.
+ * shortcut: no compose.mjs pass (asset renaming, example timing, footage, 3D model fields, polish), no header,
+ * captions, voice or sound effects; opaque (a layer under it doesn't show); 1:1 and 4:5 get the 9:16 layout;
+ * scene animations are timed for 30 fps. Upgrade when plans render real projects (issue #339).
+ */
 const LegacyBlock =
   (type: string): React.FC<BlockProps> =>
   ({ params, say, durationInFrames, aspect }) => {
+    if (aspect !== "9:16" && aspect !== "16:9")
+      warnOnce(
+        `legacy blocks have no ${aspect} layout yet, using 9:16 (may crop)`,
+      );
     const screen = (params.screen ?? {}) as Record<string, unknown>;
     const scene = {
       ...screen,
@@ -73,14 +84,9 @@ export const BLOCKS: Readonly<Record<string, React.FC<BlockProps>>> =
     ]),
   );
 
-const warned = new Set<string>();
-
 /** A block the registry doesn't know: a visible marker, never a crash. */
 const UnknownBlock: React.FC<{ readonly id: string }> = ({ id }) => {
-  if (!warned.has(id)) {
-    warned.add(id);
-    console.warn(`PlanFilm: unknown block "${id}", showing a placeholder`);
-  }
+  warnOnce(`unknown block "${id}", showing a placeholder`);
   return (
     <AbsoluteFill
       style={{
