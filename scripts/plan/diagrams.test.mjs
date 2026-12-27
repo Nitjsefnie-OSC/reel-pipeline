@@ -8,7 +8,8 @@ import {
   clampTo,
   diagramArea,
   fitSize,
-  numbers,
+  chartRows,
+  decimalsOf,
   staggerStarts,
   strings,
 } from "../../src/plan/diagramMath.ts";
@@ -22,9 +23,6 @@ test("list params: wrong shapes fall back, long lists are cut", () => {
   assert.deepEqual(strings("a", ["x"], 5), ["x"]);
   assert.deepEqual(strings([], ["x"], 5), ["x"]);
   assert.deepEqual(strings(["a", 2, " "], ["x"], 5), ["a"]); // keeps the good ones
-  assert.deepEqual(numbers([1, 2, 3, 4, 5, 6, 7], [0], 6), [1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(numbers([1, "2"], [0], 6), [0]);
-  assert.deepEqual(numbers([1, NaN], [0], 6), [0]);
   assert.equal(clampTo(140, 0, 100), 100);
   assert.equal(clampTo(-3, 0, 100), 0);
   assert.equal(clampTo(NaN, 0, 100), 0);
@@ -74,6 +72,18 @@ test("parts appear in order over the first 60% of the shot, at most 0.7 s apart"
   assert.deepEqual(s, [6, 22, 38]); // (54 - 6) / 3 = 16 frames apart
   assert.deepEqual(staggerStarts(2, 300, 30), [6, 27]); // capped at 21 frames
   assert.ok(staggerStarts(5, 10, 30).every((f) => f === 6)); // a very short shot: all at once
+});
+
+test("chart rows: a bad value drops its own row only, labels stay on their bars, numbers keep their decimals", () => {
+  const rows = chartRows([10, "20", 30, null, 0.25], ["a", "b", 2024, "d"], 6);
+  assert.deepEqual(rows, [
+    { value: 10, label: "a" },
+    { value: 30, label: "2024" },
+    { value: 0.25, label: "" },
+  ]);
+  assert.deepEqual(chartRows("x", [], 6), []); // nothing made up
+  assert.equal(chartRows([1, 2, 3, 4, 5, 6, 7], [], 6).length, 6);
+  assert.deepEqual([0.25, 4.6, 1200, 1 / 3].map(decimalsOf), [2, 1, 0, 2]);
 });
 
 test("the callout label sits on the roomier side, below the point when it is near the top", () => {

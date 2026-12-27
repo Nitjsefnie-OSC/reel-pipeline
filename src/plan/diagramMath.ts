@@ -12,16 +12,27 @@ export function strings(
   return (ok.length ? ok : fallback).slice(0, max);
 }
 
-/** A list of finite numbers, at most `max`, or the fallback. */
-export const numbers = (
-  v: unknown,
-  fallback: readonly number[],
-  max: number,
-): number[] =>
-  (Array.isArray(v) && v.length && v.every((n) => Number.isFinite(n))
-    ? (v as number[])
-    : fallback
-  ).slice(0, max);
+/**
+ * A chart's rows: each finite number of `values` with the label at the same index (a string or a number), at most
+ * `max`. Bad entries drop their own row only, so labels stay on their bars and no number is made up.
+ */
+export function chartRows(values: unknown, labels: unknown, max: number) {
+  const ls = Array.isArray(labels) ? labels : [];
+  return (Array.isArray(values) ? values : [])
+    .map((v, i) => ({
+      value: v as number,
+      label:
+        typeof ls[i] === "string" || Number.isFinite(ls[i])
+          ? String(ls[i])
+          : "",
+    }))
+    .filter((r) => typeof r.value === "number" && Number.isFinite(r.value))
+    .slice(0, max);
+}
+
+/** A value as the chart shows it: its own decimals, at most 2 (0.25 → "0.25", 4.6 → "4.6", 1200 → "1200"). */
+export const decimalsOf = (v: number) =>
+  Math.min(2, (String(v).split(".")[1] ?? "").length);
 
 export const clampTo = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));

@@ -1,11 +1,14 @@
+import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import { INTER_FONT } from "../fonts";
 import { EASE, prog } from "../kit/motion";
 import {
   calloutLabel,
+  chartRows,
+  decimalsOf,
   clampTo,
   diagramArea,
-  numbers,
   staggerStarts,
   strings,
 } from "./diagramMath";
@@ -81,6 +84,7 @@ export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             weight={r ? 600 : 800}
             color={loser ? p.accent : p.ink}
             maxWidth={colW}
+            maxLines={2}
           >
             {t}
           </Label>
@@ -219,20 +223,38 @@ export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const values = numbers(p.values, [40, 70, 100], 6).map((v) => Math.max(0, v));
-  const labels = strings(p.labels, [], 6);
+  const rows = chartRows(p.values, p.labels, 6);
+  const values = rows.map((r) => Math.max(0, r.value));
   const n = values.length;
   const starts = staggerStarts(n, durationInFrames, fps);
-  const max = Math.max(1, ...values);
+  const max = Math.max(...values, 0);
   const rowH = Math.min(A.label * 2, (A.bottom - A.top) / n);
   const top = A.top + (A.bottom - A.top - rowH * n) / 2;
   const barH = A.label * 0.55;
-  const labelW = labels.length ? (A.right - A.left) * 0.26 : 0;
+  const labelW = rows.some((r) => r.label) ? (A.right - A.left) * 0.26 : 0;
   const x0 = A.left + labelW;
-  const full = (A.right - x0) * 0.68; // leaves room for the value
+  const shown = (i: number, t: number) =>
+    `${(values[i] * t).toFixed(decimalsOf(rows[i].value))}${String(p.unit)}`;
+  const widest = Math.max(
+    0,
+    ...values.map(
+      (_, i) =>
+        measureText({
+          text: shown(i, 1),
+          fontFamily: INTER_FONT,
+          fontSize: A.label,
+          fontWeight: "800",
+        }).width,
+    ),
+  );
+  // the bars leave room for the longest value (down to half the row, then the value shrinks or ellipsizes)
+  const full = Math.max(
+    (A.right - x0) * 0.5,
+    Math.min((A.right - x0) * 0.75, A.right - x0 - widest - A.label * 0.4),
+  );
   const grown = (i: number) => prog(frame, starts[i] + 4, fps * 0.6, EASE.out);
   const barW = (i: number) =>
-    Math.max(barH, full * (values[i] / max) * grown(i));
+    Math.max(barH, full * (max ? values[i] / max : 0) * grown(i));
   return (
     <Stage
       svg={values.map((v, i) => (
@@ -261,7 +283,7 @@ export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             oneLine
             align="left"
           >
-            {labels[i] ?? ""}
+            {rows[i].label}
           </Label>
           <Label
             x={x0 + barW(i) + A.label * 0.3}
@@ -270,11 +292,11 @@ export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             size={A.label}
             weight={800}
             color={p.ink}
-            maxWidth={width}
+            maxWidth={A.right - x0 - barW(i) - A.label * 0.3}
             align="left"
+            oneLine
           >
-            {Math.round(v * grown(i))}
-            {String(p.unit)}
+            {shown(i, grown(i))}
           </Label>
         </React.Fragment>
       ))}

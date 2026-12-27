@@ -83,6 +83,8 @@ export const Label: React.FC<{
   anchor?: number;
   /** Keep to one line: shrink to fit (down to 75%), then cut with an ellipsis. Never spills out of its box. */
   oneLine?: boolean;
+  /** Wrap to at most this many lines, cutting the rest with an ellipsis. */
+  maxLines?: number;
   children: React.ReactNode;
 }> = ({
   x,
@@ -95,6 +97,7 @@ export const Label: React.FC<{
   align = "center",
   anchor = -50,
   oneLine = false,
+  maxLines,
   children,
 }) => {
   const t = prog(useCurrentFrame(), at, FADE, EASE.out);
@@ -125,6 +128,12 @@ export const Label: React.FC<{
         fontSize,
         fontWeight: weight,
         lineHeight: 1.1,
+        ...(maxLines && {
+          display: "-webkit-box",
+          WebkitBoxOrient: "vertical",
+          WebkitLineClamp: maxLines,
+          overflow: "hidden",
+        }),
         ...(oneLine && {
           whiteSpace: "nowrap",
           overflow: "hidden",
