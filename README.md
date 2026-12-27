@@ -547,7 +547,19 @@ counts as a claim, and the copy edit now removes numbers the research doesn't ho
 ## FAQ
 
 **What does it cost?** Nothing per video. You need the hardware and the electricity; every model runs
-locally and the code is MIT.
+locally and the code is MIT. One exception: companies of 4 or more people need a Remotion company license for the
+video engine, [about $25 per month for each person who renders](https://www.remotion.dev/docs/license/pricing).
+
+**Why not just ask Claude Code (or another coding agent) to write a Remotion video?** You can, and our best films
+were made that way with this repo's motion kit. The studio adds what a prompt doesn't: it runs offline for $0 with a
+local writer; every number spoken must exist in the product's research, or Approve stays locked; a person approves the
+storyboard, and the approval is logged; 24 measured checks (loudness, dead air, pacing) grade the result; and the
+writer is measured on fixed briefs ([evals](#how-we-build-it)). A coding agent can drive all of it through the MCP tools.
+
+**What starts when I open the repo in Claude Code?** `.mcp.json` registers the studio's MCP server, a local process
+that reads and edits projects in `out/projects/` and listens on nothing outside your machine. Its tools can't approve
+(unless you grant a time-limited delegation). `npm run setup -- --yes` accepts every install it would ask about,
+including `winget`/`brew`/`sudo apt-get` and the Ollama install script on Linux, and prints each one.
 
 **Does anything leave my machine?** No product data, script, voice or image is sent to an AI service.
 The network is used only to: read the product pages you point it at (with your local Chrome/Edge), download
@@ -564,10 +576,10 @@ licenses, and some differ by size or version. Check each before commercial use:
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | default voice | Apache-2.0 |
 | [Chatterbox](https://github.com/resemble-ai/chatterbox) | optional expressive voice (`--voice chatterbox`) and voice cloning; output carries its inaudible Perth watermark | MIT |
 | Qwen (`qwen3.5:9b` via Ollama) | storyboard writer | see the model page on [ollama.com](https://ollama.com/library) |
-| [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs) | images and 3D objects | see Black Forest Labs' model card |
+| [FLUX.2 klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | images and 3D objects | Apache-2.0 |
 | [LTX-Video](https://github.com/Lightricks/LTX-Video) | optional motion loops | see Lightricks' model card |
 | [ComfyUI](https://github.com/comfyanonymous/ComfyUI) | runs FLUX/LTX (separate process, not bundled) | GPL-3.0 |
-| [Remotion](https://www.remotion.dev/docs/license) | rendering | free for individuals and companies up to 3 people; larger companies need a company license |
+| [Remotion](https://www.remotion.dev/docs/license) | rendering | free for individuals and companies up to 3 people; larger companies need a company license ([about $25 per month per person who renders](https://www.remotion.dev/docs/license/pricing)) |
 | Fonts in `public/fonts/` | typography | SIL OFL 1.1 ([details](./public/fonts/OFL.md)) |
 | `public/library/` | reusable sound effects, music, backgrounds, objects | MIT, made by this project (see `library.json`) |
 | `public/library/clips/` | reusable motion loops | made with LTX-Video: free for individuals and organizations under $10M annual revenue (Lightricks' license) |

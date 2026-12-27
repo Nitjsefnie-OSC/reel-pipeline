@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from device import empty_cache, pick_device  # first: sets the Mac fallback before torch loads
 import soundfile as sf
 import torch
 import torchaudio
@@ -154,7 +155,8 @@ def _align_with_wav2vec2(
     model: Any = None
     try:
         bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        # forced_align runs on CUDA or the processor only
+        device = torch.device("cuda" if pick_device() == "cuda" else "cpu")
         model = bundle.get_model().to(device).eval()
         labels = bundle.get_labels()
         dict_map = {c: i for i, c in enumerate(labels)}
@@ -225,9 +227,7 @@ def _align_with_wav2vec2(
             aligned[idx] = None
 
     del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    empty_cache()
     return aligned
 
 
@@ -249,7 +249,7 @@ def _align_with_faster_whisper(
         try:
             model = WhisperModel("base.en", device="cpu", compute_type="int8")
         except Exception:
-            if torch.cuda.is_available():
+            if pick_device() == "cuda":
                 model = WhisperModel("base.en", device="cuda", compute_type="float16")
                 backend_label = "CUDA float16"
     except Exception as exc:

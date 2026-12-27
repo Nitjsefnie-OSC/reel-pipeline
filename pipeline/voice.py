@@ -20,6 +20,7 @@ os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
 if importlib.util.find_spec("hf_transfer") is not None:
     os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
 
+from device import pick_device  # first: sets the Mac fallback before torch loads
 import soundfile as sf
 import torch
 
@@ -548,16 +549,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if dirty_items:
-        if tts_backend in ("chatterbox", "qwen3") and not torch.cuda.is_available():
+        device = pick_device()
+        if tts_backend == "qwen3" and device != "cuda":
             print(
-                "ERROR: torch.cuda.is_available() is False. "
-                "Install a CUDA-enabled PyTorch matching GPU pins.",
+                f"ERROR: the qwen3 voice needs an NVIDIA card (CUDA); this run uses {device}"
+                " (STUDIO_TORCH_DEVICE can force it). Use --tts kokoro or chatterbox.",
                 file=sys.stderr,
             )
             return 1
-
-        if torch.cuda.is_available():
+        if tts_backend == "chatterbox" and device == "cpu":
+            print("Chatterbox on the processor: expect a few minutes per scene. Kokoro is much faster.")
+        if device == "cuda":
             print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
+        else:
+            print(f"Using device: {device}")
         if tts_backend == "kokoro":
             _synthesize_with_kokoro(dirty_items, len(plan))
         elif tts_backend == "qwen3":

@@ -91,6 +91,7 @@
 
       <section id="work">
         <h2>See what it can make. <span>Press one to listen.</span></h2>
+          <p class="fits-note">Of these 11: 1 made start to finish by the tool, 4 made by the tool from our own script, and 6 directed with a coding agent using the tool's motion kit. Each says which.</p>
         <ul class="films">
           <li class="lead-film">
             <a class="play" href="media/spacefs.mp4" aria-label="Play the SpaceFS video with sound">
@@ -272,15 +273,18 @@
               <h3>Let your AI agent help. You keep the final say.</h3>
               <p>
                 A coding agent like Claude Code can edit scenes, start the video and read the results. These are all the
-                tools it gets, and none of them approves.
+                tools it gets. Only one approves, and only while you have given it time-limited permission.
               </p>
             </div>
             <ul class="tools">
+              <li>create_project</li>
+              <li>draft_storyboard</li>
               <li>list_projects</li>
               <li>get_storyboard</li>
               <li>edit_scene</li>
               <li>check_renderable</li>
               <li>request_approval</li>
+              <li>approve_under_delegation</li>
               <li>start_build</li>
               <li>get_build_status</li>
               <li>cancel_build</li>
@@ -298,8 +302,8 @@
           <div>
             <h2>Get the full version. <span>It's free.</span></h2>
             <p class="lead">
-              Four steps from download to finished video. You should be comfortable with a terminal, or have a friend who
-              is. <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Read the full setup guide</a>
+              Three steps from download to finished video. You should be comfortable with a terminal, or have a friend who
+              is. The first setup downloads about 20 GB (about 10 GB without the 3D objects) and takes one to two hours. <a href="https://github.com/Reh1t/reel-pipeline#prerequisites">Read the full setup guide</a>
             </p>
           </div>
           <ol class="run">
@@ -308,34 +312,21 @@
               <div class="code">
                 <pre tabindex="0" aria-label="Commands: download it"><code>git clone https://github.com/Reh1t/reel-pipeline.git
 cd reel-pipeline
-npm install</code></pre>
+npm run setup</code></pre>
                 <button class="btn" type="button" hidden>Copy</button>
               </div>
             </li>
             <li>
-              <h3>Check your PC</h3>
-              <p>It lists what's missing and how to install it. Run it again until nothing required is left.</p>
-              <div class="code">
-                <pre tabindex="0" aria-label="Commands: check your pc"><code>node scripts/studio.mjs doctor</code></pre>
-                <button class="btn" type="button" hidden>Copy</button>
-              </div>
-            </li>
-            <li>
-              <h3>Get your storyboard</h3>
-              <p>Use your own link, video and idea. It prints a link to your review page. This look needs ComfyUI for the final video.</p>
+              <h3>Start your video</h3>
+              <p>Setup checks your computer, installs what's missing and asks before each download. Then use your own link, video and idea: your review page opens in the browser. This look needs ComfyUI; without it, leave out <code>--look metaphor</code>.</p>
               <div class="code">
                 <pre tabindex="0" aria-label="Commands: get your storyboard"><code>node scripts/studio.mjs start --name my-video --product https://your-product.example --reference a-video-you-like.mp4 --idea "Calm, light, 30 seconds." --look metaphor</code></pre>
                 <button class="btn" type="button" hidden>Copy</button>
               </div>
             </li>
             <li>
-              <h3>Approve it, then make the video</h3>
-              <p>Open the review page, change what you like and approve. Back in the terminal, press Ctrl+C and run these. Your MP4 lands in <code>out/projects/my-video</code>.</p>
-              <div class="code">
-                <pre tabindex="0" aria-label="Commands: approve it, then make the video"><code>node scripts/studio.mjs script my-video
-node scripts/studio.mjs build my-video</code></pre>
-                <button class="btn" type="button" hidden>Copy</button>
-              </div>
+              <h3>Approve it</h3>
+              <p>Change what you like on the review page and press Approve. The video is made on its own: voice, images, render and the quality checks. Your MP4 lands in <code>out/projects/my-video</code>.</p>
             </li>
           </ol>
         </div>
