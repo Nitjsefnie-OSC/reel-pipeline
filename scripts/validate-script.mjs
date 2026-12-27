@@ -992,7 +992,11 @@ function validateScriptFile(filePath) {
           );
         break;
       case "product-assemble":
-        if (typeof scene.src !== "string" || !/\.glb$/i.test(scene.src))
+        if (
+          typeof scene.src !== "string" ||
+          !/\.glb$/i.test(scene.src) ||
+          /^https?:\/\//i.test(scene.src)
+        )
           errors.push(
             `${label} (product-assemble) 'src' must be a .glb model under public/.`,
           );

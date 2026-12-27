@@ -421,5 +421,15 @@
     "motion": "spin",
     "emotion": "crisp",
     "pauseAfterSec": 0.4
+  },
+  "product-assemble": {
+    "type": "product-assemble",
+    "src": "library/models/padlock.glb",
+    "words": [
+      "Every part in place.",
+      "Built to last."
+    ],
+    "emotion": "crisp",
+    "pauseAfterSec": 0.4
   }
 }

@@ -2654,6 +2654,10 @@ test("the validator accepts a product-assemble scene and rejects bad fields", ()
     "\n",
   );
   assert.match(notGlb, /'src'/);
+  assert.match(
+    check({ ...ok, src: "https://example.com/a.glb" }).errors.join("\n"),
+    /'src'/,
+  );
   for (const frames of [
     { first: 50, last: 10 },
     { last: 119.5 },
@@ -3678,8 +3682,12 @@ import {
   clipFrames,
   clipModelPath,
   clipSize,
+  ensureBlenderClip,
+  missingBlenderMessage,
   planBlenderClip,
+  renderBlenderClips,
 } from "./blender-clips.mjs";
+import { ROOT } from "./project.mjs";
 
 function blenderTempRoot() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "acme-blender-"));
@@ -3820,6 +3828,208 @@ test("a product-assemble clip cache is ready only when the manifest and every fr
       JSON.stringify({ ...manifest, hash: "other" }),
     );
     assert.equal(clipCacheReady(plan.dir, plan.manifestPath, plan), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a product-assemble scene takes the project's model, keeps its words, and needs a model to approve", () => {
+  const slug = `_test-assemble-${process.pid}`;
+  const dir = projectDir(slug);
+  const project = {
+    slug,
+    product: { url: "", info: "A gadget made of parts." },
+    idea: "",
+    reference: "",
+    models: [{ id: "gadget", file: "library/models/padlock.glb" }],
+  };
+  writeJSON(`${dir}/project.json`, project);
+  try {
+    const s = withScreen(
+      {
+        id: 1,
+        role: "feature",
+        say: "Three parts snap together.",
+        shows: "Three parts landing and closing into a gadget.",
+        proves: "the gadget is built from parts",
+        scene: "product-assemble",
+        fit: "template",
+        model: "gadget",
+      },
+      {
+        type: "product-assemble",
+        src: "library/models/example-wrong.glb",
+        words: ["Snap. Click. Done.", "Made to go."],
+      },
+    );
+    const sb = { ...good(), scenes: [s] };
+    const ok = checkRenderable(slug, sb, {
+      sources: { P1: "Three parts snap together. Made to go." },
+    });
+    assert.deepEqual(ok.blockers, []);
+    const script = JSON.parse(
+      fs.readFileSync(`${dir}/video.preview.json`, "utf8"),
+    );
+    assert.equal(script.scenes[0].src, "library/models/padlock.glb");
+    assert.deepEqual(script.scenes[0].words, [
+      "Snap. Click. Done.",
+      "Made to go.",
+    ]);
+    assert.equal(script.scenes[0].clip, undefined);
+
+    writeJSON(`${dir}/project.json`, { ...project, models: [] });
+    const noModel = checkRenderable(slug, sb, {
+      sources: { P1: "Three parts snap together. Made to go." },
+    });
+    assert.ok(
+      noModel.blockers.some((b) => /'src' must be a \.glb/.test(b)),
+      noModel.blockers.join("\n"),
+    );
+    assert.equal(noModel.ready, false);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("catalog: product-assemble is listed with an example and a 4 second minimum", () => {
+  const entry = CATALOG.scenes.find((s) => s.id === "product-assemble");
+  assert.ok(entry);
+  assert.equal(entry.family, "app");
+  assert.ok(entry.minSec >= 4);
+  const ex = sceneExamples()["product-assemble"];
+  assert.equal(ex.type, "product-assemble");
+  assert.ok(fs.existsSync(path.join(ROOT, "public", ex.src)));
+});
+
+test("product-assemble clips render once through Blender, reuse the cache and explain a missing Blender", () => {
+  const root = blenderTempRoot();
+  try {
+    const scene = {
+      type: "product-assemble",
+      src: "library/models/gadget.glb",
+      words: ["Snap. Click. Done."],
+      axis: "y",
+      seconds: 4.2,
+    };
+    const resolvedFile = path.join(root, "resolved.json");
+    fs.writeFileSync(
+      resolvedFile,
+      JSON.stringify({
+        // no aspect: portrait, the same as getCanvasDimensions()
+        scenes: [scene, { type: "end-card" }],
+      }),
+    );
+    assert.equal(
+      missingBlenderMessage({}),
+      "Blender not found. Install it (free, blender.org) or set BLENDER_PATH to its program file.",
+    );
+    assert.throws(
+      () =>
+        renderBlenderClips(resolvedFile, {
+          root,
+          blender: null,
+          env: {},
+          log: () => {},
+          spawn: () => {
+            throw new Error("must not spawn");
+          },
+        }),
+      /Blender not found\. Install it \(free, blender\.org\) or set BLENDER_PATH to its program file\..*product-assemble/s,
+    );
+    assert.throws(
+      () =>
+        renderBlenderClips(resolvedFile, {
+          root,
+          blender: null,
+          env: { BLENDER_PATH: "C:/nope/blender.exe" },
+          log: () => {},
+        }),
+      /BLENDER_PATH must be the full path of Blender's program file/,
+    );
+    const calls = [];
+    const spawn = (program, args) => {
+      calls.push(program);
+      assert.equal(program, "C:/fake/blender.exe");
+      const shot = JSON.parse(args[args.indexOf("--") + 1]);
+      for (let f = shot.first; f <= shot.last; f++)
+        fs.writeFileSync(
+          path.join(shot.out, `${String(f).padStart(4, "0")}.png`),
+          `frame-${f}`,
+        );
+      return { status: 0, signal: null };
+    };
+    const patched = renderBlenderClips(resolvedFile, {
+      root,
+      blender: "C:/fake/blender.exe",
+      log: () => {},
+      spawn,
+    });
+    const plan = planBlenderClip(scene, { root, aspect: "9:16" });
+    assert.equal(calls.length, 1);
+    assert.equal(patched.scenes[0].clip, plan.clip);
+    assert.equal(patched.scenes[0].fps, 30);
+    assert.equal(patched.scenes[0].first, 0);
+    assert.equal(patched.scenes[0].last, 125);
+    assert.equal(patched.scenes[1].clip, undefined);
+    assert.ok(fs.existsSync(plan.propsPath));
+    assert.ok(fs.existsSync(path.join(plan.dir, "model.glb")));
+    const manifest = JSON.parse(fs.readFileSync(plan.manifestPath, "utf8"));
+    assert.equal(manifest.hash, plan.hash);
+    assert.equal(Object.keys(manifest.frames).length, 126);
+
+    const again = renderBlenderClips(resolvedFile, {
+      root,
+      blender: null,
+      env: {},
+      log: () => {},
+      spawn: () => {
+        calls.push("spawned");
+        return { status: 1 };
+      },
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(again.scenes[0].last, 125);
+
+    fs.writeFileSync(
+      path.join(plan.dir, "0003.png"),
+      "tampered-frame-with-longer-content",
+    );
+    assert.throws(
+      () =>
+        ensureBlenderClip(scene, {
+          root,
+          aspect: "9:16",
+          blender: null,
+          env: {},
+          log: () => {},
+        }),
+      /Blender not found/,
+    );
+    const resumed = ensureBlenderClip(scene, {
+      root,
+      aspect: "9:16",
+      blender: "C:/fake/blender.exe",
+      log: () => {},
+      spawn,
+    });
+    assert.equal(resumed.clip, plan.clip);
+    assert.equal(calls.length, 2);
+
+    let quickShot;
+    ensureBlenderClip(scene, {
+      root,
+      aspect: "9:16",
+      quality: "quick",
+      blender: "C:/fake/blender.exe",
+      log: () => {},
+      spawn: (program, args) => {
+        quickShot = JSON.parse(args[args.indexOf("--") + 1]);
+        return spawn(program, args);
+      },
+    });
+    assert.equal(quickShot.size, "1080x1920");
+    assert.equal(quickShot.scale, 25);
+    assert.equal(quickShot.samples, 16);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

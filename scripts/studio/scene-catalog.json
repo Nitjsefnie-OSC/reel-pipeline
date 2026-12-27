@@ -356,6 +356,18 @@
       "optional": [
         "headline"
       ]
+    },
+    {
+      "id": "product-assemble",
+      "family": "app",
+      "minSec": 4,
+      "shows": "One of the project's own 3D models (project.json \"models\", .glb) split into its separate parts: the parts land on a light page, line up, and close into the finished product while up to two short lines of words fall into place.",
+      "proves": "The product is made of several real pieces that add up to the whole (a case, a lens, a stand), or a hands-on hardware beat that shows what the product is made of.",
+      "cannotShow": "Any model the project doesn't list, app screens or gameplay, people, places, or text beyond up to two short lines. A one-piece model: the model needs 2 to 150 separate mesh parts.",
+      "slots": [
+        "model (from the project's models)",
+        "words (up to 2 short lines, max 6 words each)"
+      ]
     }
   ]
 }
