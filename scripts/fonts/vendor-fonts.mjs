@@ -24,15 +24,18 @@ const WANT = [
   ["JetBrainsMono", "normal", ["400", "500", "600", "700"]],
   ["InstrumentSerif", "italic", ["400"]],
   ["Fraunces", "normal", ["500", "600", "700"]],
+  // right-to-left captions (caption.karaoke): the arabic subset only
+  ["NotoNastaliqUrdu", "normal", ["400", "700"], "arabic"],
+  ["NotoNaskhArabic", "normal", ["400", "700"], "arabic"],
 ];
 
 fs.mkdirSync(OUT, { recursive: true });
 const faces = [];
-for (const [mod, style, weights] of WANT) {
+for (const [mod, style, weights, subset = "latin"] of WANT) {
   const info = (await import(`@remotion/google-fonts/${mod}`)).getInfo();
   for (const weight of weights) {
-    const url = info.fonts[style]?.[weight]?.latin;
-    if (!url) throw new Error(`${mod} ${style} ${weight}: no latin file`);
+    const url = info.fonts[style]?.[weight]?.[subset];
+    if (!url) throw new Error(`${mod} ${style} ${weight}: no ${subset} file`);
     const file = `${mod}-${style}-${path.basename(new URL(url).pathname)}`;
     const dest = path.join(OUT, file);
     if (!fs.existsSync(dest)) {
@@ -46,7 +49,7 @@ for (const [mod, style, weights] of WANT) {
       style,
       weight,
       file: `fonts/${file}`,
-      unicodeRange: info.unicodeRanges.latin,
+      unicodeRange: info.unicodeRanges[subset],
     });
   }
 }

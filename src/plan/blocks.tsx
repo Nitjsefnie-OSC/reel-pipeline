@@ -21,14 +21,17 @@ import {
 } from "./char2d/scene";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
+import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
-import type { PlanAspect } from "./types";
+import type { PlanAspect, ShotWord } from "./types";
 
 /** What every block gets: its layer's params and asset, the shot's voice line, and the shot's size. */
 export type BlockProps = {
   params: Record<string, unknown>;
   asset: string;
   say: string;
+  /** The voice line's word timings, when the plan has them (plan.timed.json). */
+  words?: ShotWord[];
   durationInFrames: number;
   width: number;
   height: number;
@@ -203,6 +206,13 @@ const ParamsBlock =
   ): React.FC<BlockProps> =>
   ({ params }) => <Layer params={paramsOf(id, params)} />;
 
+const Karaoke: React.FC<BlockProps> = (props) => (
+  <KaraokeCaption
+    {...props}
+    p={paramsOf<KaraokeParams>("caption.karaoke", props.params)}
+  />
+);
+
 const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.solid": SolidBg,
   "bg.gradient": GradientBg,
@@ -216,6 +226,7 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.sky": ParamsBlock("bg.sky", SkyLayer),
   "bg.paper": ParamsBlock("bg.paper", PaperLayer),
   "fx.doodle": ParamsBlock("fx.doodle", DoodleLayer),
+  "caption.karaoke": Karaoke,
 };
 sameIds(
   shared.blocks.map((b) => b.id),

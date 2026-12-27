@@ -45,6 +45,7 @@ export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
                     params={layer.params ?? {}}
                     asset={layer.asset ?? ""}
                     say={shot.say ?? ""}
+                    words={shot.words}
                     durationInFrames={durationInFrames}
                     width={width}
                     height={height}

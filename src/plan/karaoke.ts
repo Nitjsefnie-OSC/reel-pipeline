@@ -1,0 +1,133 @@
+/** caption.karaoke's pure parts (timing, chunking, script and font coverage), free of Remotion so `node --test` runs them. */
+import type { ShotWord } from "./types";
+
+export type TimedWord = { text: string; start: number; end: number }; // frames from the shot's start
+export type CaptionPage = { lines: TimedWord[][]; from: number; to: number };
+
+const TAIL_SEC = 0.3; // the voice ends a little before the cut
+
+/** The shot's words in frames: its word timings when given, else the say's words spread evenly over the shot. */
+export function timedWords(
+  say: string,
+  words: readonly ShotWord[] | undefined,
+  fps: number,
+  durationInFrames: number,
+): TimedWord[] {
+  const timed = (words ?? []).filter((w) => w.text.trim());
+  if (timed.length)
+    return timed.map((w) => {
+      const start = Math.max(0, Math.round(w.startSec * fps));
+      return {
+        text: w.text.trim(),
+        start,
+        end: Math.max(start + 1, Math.round(w.endSec * fps)),
+      };
+    });
+  const raw = say.split(/\s+/).filter(Boolean);
+  const span = Math.max(raw.length, durationInFrames - TAIL_SEC * fps);
+  return raw.map((text, i) => ({
+    text,
+    start: Math.round((span * i) / raw.length),
+    end: Math.round((span * (i + 1)) / raw.length),
+  }));
+}
+
+const CLAUSE_END = /[,;:،؛]$/;
+const SENTENCE_END = /[.!?؟۔…]["')\]]?$/;
+
+/**
+ * Lines of at most `perLine` words (a clause or sentence end closes a line early), pages of at most `maxLines`
+ * lines (a sentence end closes a page early). A page shows from its first word until the next page's first word.
+ */
+export function chunkPages(
+  words: readonly TimedWord[],
+  perLine: number,
+  maxLines: number,
+  durationInFrames: number,
+): CaptionPage[] {
+  const pages: TimedWord[][][] = [];
+  let page: TimedWord[][] = [];
+  let line: TimedWord[] = [];
+  const closeLine = () => {
+    if (line.length) page.push(line);
+    line = [];
+  };
+  const closePage = () => {
+    closeLine();
+    if (page.length) pages.push(page);
+    page = [];
+  };
+  for (const w of words) {
+    line.push(w);
+    if (SENTENCE_END.test(w.text)) closePage();
+    else if (line.length >= perLine || CLAUSE_END.test(w.text)) {
+      closeLine();
+      if (page.length >= maxLines) closePage();
+    }
+  }
+  closePage();
+  return pages.map((lines, i) => ({
+    lines,
+    from: i === 0 ? 0 : lines[0][0].start,
+    to: i + 1 < pages.length ? pages[i + 1][0][0].start : durationInFrames,
+  }));
+}
+
+/** The page on screen at `frame` (the last one after the voice ends), or null when there are no words. */
+export const pageAt = (pages: readonly CaptionPage[], frame: number) =>
+  pages.find((p) => frame >= p.from && frame < p.to) ?? pages.at(-1) ?? null;
+
+/** The word highlighted at `frame`: the last word that has started (it stays lit through a pause), or null before the first. */
+export function activeWord(
+  words: readonly TimedWord[],
+  frame: number,
+): TimedWord | null {
+  let lit: TimedWord | null = null;
+  for (const w of words) if (w.start <= frame) lit = w;
+  return lit;
+}
+
+const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+const STRONG_CHAR = /[\p{L}]/u;
+
+/** True when the first letter of the text is Hebrew or Arabic script (Urdu, Arabic, Persian): the line reads right to left. */
+export const isRtl = (text: string): boolean =>
+  RTL_CHAR.test([...text].find((c) => STRONG_CHAR.test(c)) ?? "");
+
+// Letters Urdu uses and Arabic does not: ٹ ڈ ڑ ں ھ ہ ۂ ۃ ے ۓ
+const URDU_ONLY = /[\u0679\u0688\u0691\u06BA\u06BE\u06C1-\u06C3\u06D2\u06D3]/;
+const ARABIC_SCRIPT =
+  /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
+
+/** The vendored font for the text's script: Noto Nastaliq Urdu for Urdu, Noto Naskh Arabic for other Arabic script, else null. */
+export function scriptFont(text: string): string | null {
+  if (URDU_ONLY.test(text)) return "Noto Nastaliq Urdu";
+  if (ARABIC_SCRIPT.test(text)) return "Noto Naskh Arabic";
+  return null;
+}
+
+type Face = { family: string; unicodeRange: string };
+
+const inRange = (cp: number, unicodeRange: string) =>
+  unicodeRange.split(",").some((part) => {
+    const [lo, hi = lo] = part.trim().replace(/^U\+/i, "").split("-");
+    return cp >= parseInt(lo, 16) && cp <= parseInt(hi, 16);
+  });
+
+/**
+ * The characters of `text` that no loaded face of `families` covers (whitespace aside), so a caption fails loudly
+ * instead of drawing tofu. shortcut: checks each face's declared unicode-range, not the font's own glyph table;
+ * read the woff2 cmap if a subset ever drops letters inside its range.
+ */
+export function uncoveredChars(
+  text: string,
+  families: readonly string[],
+  faces: readonly Face[],
+): string[] {
+  const ranges = faces
+    .filter((f) => families.includes(f.family))
+    .map((f) => f.unicodeRange);
+  return [...new Set(text.replace(/\s/g, ""))].filter(
+    (c) => !ranges.some((r) => inRange(c.codePointAt(0) ?? 0, r)),
+  );
+}
