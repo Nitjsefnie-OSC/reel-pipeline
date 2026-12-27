@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
+import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -91,6 +93,17 @@ def _aspect_of(sb: dict[str, Any]) -> str:
     return str(own) if own in ASPECTS else "16:9"
 
 
+def _publish(out: Path, text: str) -> None:
+    """Write `out` whole or not at all, and never over an existing file."""
+    with tempfile.NamedTemporaryFile("w", encoding="utf8", newline="\n", dir=out.parent, delete=False) as f:
+        tmp = Path(f.name)
+    try:
+        tmp.write_text(text, "utf8", newline="\n")
+        os.link(tmp, out)  # atomic, and raises FileExistsError instead of replacing
+    finally:
+        tmp.unlink()  # our own temp file
+
+
 def import_storyboard(path: Path, aspect: str | None) -> int:
     from studio_api.plan_import import storyboard_to_plan
 
@@ -103,8 +116,7 @@ def import_storyboard(path: Path, aspect: str | None) -> int:
         aspect = aspect or _aspect_of(sb)
         data = storyboard_to_plan(sb, aspect)
         notes = plan_problems(load_plan(data))  # the schema must pass; layout notes are shown, not fatal
-        with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
-            f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+        _publish(out, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"cannot import {path}: {type(e).__name__}: {e}")
         return 2

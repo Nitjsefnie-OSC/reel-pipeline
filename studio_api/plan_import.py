@@ -34,12 +34,19 @@ def scene_seconds(say: str, scene: str) -> float:
     return round(max(speech, MIN_SEC.get(scene, SCENE_MIN_SEC) + 0.2), 2)
 
 
+def _scene_id(v: Any) -> str:
+    """A scene id as a canonical integer string: 1.0 -> "1" (JSON writes both as 1), -1 -> "-1"."""
+    if isinstance(v, bool) or not isinstance(v, int | float) or v != int(v):
+        raise ValueError(f"scene id {v!r} is not a whole number")
+    return str(int(v))
+
+
 def storyboard_to_plan(sb: dict[str, Any], aspect: str) -> dict[str, Any]:
     shots = []
     for s in sb["scenes"]:
         params = {k: v for k, v in s.items() if k not in ("id", "scene", *SHOT_KEYS)}
         shot = {
-            "id": str(s["id"]),
+            "id": _scene_id(s["id"]),
             "say": s["say"],
             "proves": s["proves"],
             "durSec": scene_seconds(s["say"], s["scene"]),
@@ -67,9 +74,7 @@ def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
         layers = shot.get("layers", [])
         legacy: dict[str, Any] = layers[0] if len(layers) == 1 else {"block": ""}
         sid = str(shot["id"])
-        if not legacy["block"].startswith("legacy.") or not (
-            sid.isascii() and sid.isdigit() and sid == str(int(sid))
-        ):
+        if not legacy["block"].startswith("legacy.") or not re.fullmatch(r"0|-?[1-9][0-9]*", sid):
             raise ValueError(
                 f"shot {shot['id']} is not a storyboard scene: needs a numeric id and one legacy layer"
             )

@@ -233,6 +233,41 @@ def test_a_storyboard_without_a_version_key_round_trips() -> None:
     assert "version" not in back and storyboard_hash(back) == storyboard_hash(sb)
 
 
+@pytest.mark.parametrize("scene", [{"id": 1.0}, {"id": -1}, {"beat": "stakes"}, {"beat": ""}])
+def test_ids_and_beats_round_trip(scene: dict[str, Any]) -> None:
+    from studio_api.models import Storyboard, storyboard_hash, to_json
+    from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    sb["scenes"][0].update(scene)
+    Storyboard.model_validate(sb)  # a storyboard the studio accepts
+    p = to_json(load_plan(storyboard_to_plan(sb, aspect="9:16")))  # through the typed plan and back
+    back = plan_to_storyboard(p)
+    assert storyboard_hash(back) == storyboard_hash(sb)
+    if "beat" in scene:
+        assert back["scenes"][0]["beat"] == scene["beat"]
+
+
+def test_a_scene_id_that_is_not_whole_is_refused() -> None:
+    from studio_api.plan_import import storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    sb["scenes"][0]["id"] = 1.5
+    with pytest.raises(ValueError, match="whole number"):
+        storyboard_to_plan(sb, aspect="9:16")
+
+
+def test_a_failed_write_leaves_no_plan(tmp_path: Path) -> None:
+    from studio_api.plan import import_storyboard
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    sb["scenes"][0]["say"] = "\ud800"  # an unpaired surrogate: valid JSON, but cannot be written as UTF-8
+    path = tmp_path / "storyboard.json"
+    path.write_text(json.dumps(sb), "utf8")
+    assert import_storyboard(path, None) == 2
+    assert sorted(x.name for x in tmp_path.iterdir()) == ["storyboard.json"]  # no plan.json, no temp file
+
+
 def test_an_edited_voice_line_reaches_the_storyboard() -> None:
     from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
 
