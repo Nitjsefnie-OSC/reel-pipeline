@@ -273,7 +273,7 @@
               <h3>Let your AI agent help. You keep the final say.</h3>
               <p>
                 A coding agent like Claude Code can edit scenes, start the video and read the results. These are all the
-                tools it gets, and none of them approves.
+                tools it gets. Only one approves, and only while you have given it time-limited permission.
               </p>
             </div>
             <ul class="tools">
@@ -284,6 +284,7 @@
               <li>edit_scene</li>
               <li>check_renderable</li>
               <li>request_approval</li>
+              <li>approve_under_delegation</li>
               <li>start_build</li>
               <li>get_build_status</li>
               <li>cancel_build</li>
@@ -315,7 +316,6 @@ npm run setup</code></pre>
                 <button class="btn" type="button" hidden>Copy</button>
               </div>
             </li>
-            <li>
             <li>
               <h3>Start your video</h3>
               <p>Setup checks your computer, installs what's missing and asks before each download. Then use your own link, video and idea: your review page opens in the browser. This look needs ComfyUI; without it, leave out <code>--look metaphor</code>.</p>
