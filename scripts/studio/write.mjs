@@ -14,6 +14,7 @@ import {
   projectDir,
   readJSON,
   ROOT,
+  slugify,
   writeJSON,
 } from "./project.mjs";
 
@@ -66,17 +67,15 @@ export async function write(
   } = {},
 ) {
   brief = brief.trim();
+  slug = slugify(slug); // "Why We Yawn" finds the same project every time
   // A project made by `new` gives its idea and facts; a bare brief makes the project.
   const project = readJSON(path.join(projectDir(slug), "project.json"));
   if (project)
     brief ||= [project.idea, project.product?.info].filter(Boolean).join("\n");
-  else if (brief)
-    slug = createProject({
-      info: brief,
-      idea: brief,
-      name: slug,
-      format: aspect,
-    }).slug;
+  else if (brief) {
+    createProject({ info: brief, idea: brief, name: slug, format: aspect });
+    log(`[write] new project ${slug}`);
+  }
   const dir = path.join(projectDir(slug), "write");
   const briefFile = path.join(dir, "brief.json");
   const saved = readJSON(briefFile);

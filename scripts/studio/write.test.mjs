@@ -23,7 +23,8 @@ test("write saves each answer where the next step reads it, retries a failed cal
   const calls = [];
   let fail = 1;
   try {
-    const done = await write(slug, {
+    const done = await write(`Test Write ${process.pid}`, {
+      // the name is made a slug
       brief: "why do we yawn?",
       model: "stub",
       next: (d) => {
