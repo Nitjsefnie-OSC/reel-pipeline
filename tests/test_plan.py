@@ -332,3 +332,19 @@ def test_import_writes_plan_json_and_never_overwrites(tmp_path: Path) -> None:
     again = subprocess.run(run, capture_output=True, text=True)
     assert again.returncode == 2 and "exists" in again.stdout
     assert (tmp_path / "plan.json").read_text("utf8") == first
+
+
+def test_storyboard_command_prints_the_plans_storyboard(tmp_path: Path) -> None:
+    from studio_api.models import storyboard_hash
+    from studio_api.plan_import import storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    path = tmp_path / "plan.json"
+    path.write_text(json.dumps(storyboard_to_plan(sb, aspect="16:9")), "utf8")
+    run = [sys.executable, "-m", "studio_api.plan", "storyboard"]
+    out = subprocess.run([*run, str(path)], capture_output=True, text=True, encoding="utf8")
+    assert out.returncode == 0, out.stdout
+    assert storyboard_hash(json.loads(out.stdout)) == storyboard_hash(sb)
+    path.write_text(json.dumps(plan(shots=[shot("s1", sec=6)])), "utf8")  # "s1" is not a scene id
+    bad = subprocess.run([*run, str(path)], capture_output=True, text=True)
+    assert bad.returncode == 2 and "cannot export" in bad.stdout

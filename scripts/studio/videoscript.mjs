@@ -8,7 +8,9 @@
  *   - copies each voice line word for word and the screens as approved; no model is called;
  *   - re-runs the schema and fact checks (the same ones that locked "Approve").
  * `--check` re-checks a hand-edited video.json instead.
+ * `--plan` builds from plan.json: the storyboard it stands for (studio_api.plan) goes through the same steps.
  */
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { storyboardHash } from "./storyboard.mjs";
 import {
@@ -36,14 +38,43 @@ export {
   unbuildable,
 } from "./compose.mjs";
 
-/** checkOnly: re-check a hand-edited video.json and refresh video.meta.json. */
+/** The storyboard a plan.json stands for, from the one exporter (python -m studio_api.plan storyboard). */
+export function planStoryboard(file) {
+  try {
+    const out = execFileSync(
+      "uv",
+      ["run", "python", "-m", "studio_api.plan", "storyboard", file],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+    );
+    return JSON.parse(out);
+  } catch (err) {
+    const why = String(err.stdout || err.message).trim();
+    throw Object.assign(new Error(`plan.json can't be built: ${why}`), {
+      code: 3,
+    });
+  }
+}
+
+/** checkOnly: re-check a hand-edited video.json and refresh video.meta.json. fromPlan: build from plan.json. */
 export async function makeVideoScript(
   slug,
-  { checkOnly = false, log = (m) => process.stderr.write(`${m}\n`) } = {},
+  {
+    checkOnly = false,
+    fromPlan = false,
+    planStoryboard: exportPlan = planStoryboard,
+    log = (m) => process.stderr.write(`${m}\n`),
+  } = {},
 ) {
   const project = loadProject(slug);
   const dir = projectDir(slug);
-  const sb = readJSON(path.join(dir, "storyboard.json"));
+  const planFile = path.join(dir, "plan.json");
+  if (fromPlan && !readJSON(planFile))
+    throw Object.assign(new Error("No plan.json in this project."), {
+      code: 4,
+    });
+  const sb = fromPlan
+    ? exportPlan(planFile)
+    : readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
   if (!sb || !approval)
     throw Object.assign(new Error("The storyboard isn't approved yet."), {
@@ -109,7 +140,7 @@ export async function makeVideoScript(
     madeAt: new Date().toISOString(),
     writer: checkOnly
       ? readJSON(path.join(dir, "video.meta.json"))?.writer || "edited by hand"
-      : "approved storyboard (no model)",
+      : `approved ${fromPlan ? "plan" : "storyboard"} (no model)`,
     checkedAt: new Date().toISOString(),
     valid: problems.length === 0,
     problems,

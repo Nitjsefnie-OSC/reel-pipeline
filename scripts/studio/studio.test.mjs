@@ -592,6 +592,59 @@ test("the script step is deterministic, copies the approved voice and screens, a
   }
 });
 
+test("the script step builds from plan.json under the same approval", async () => {
+  const slug = `_test-plan-script-${process.pid}`;
+  const dir = projectDir(slug);
+  writeJSON(`${dir}/project.json`, {
+    slug,
+    product: { url: "", info: "x" },
+    idea: "",
+    reference: "",
+  });
+  writeJSON(`${dir}/research/index.json`, {
+    sources: [{ id: "P1", kind: "page", url: "", title: "Acme", dir: "p1" }],
+    reference: null,
+  });
+  fs.mkdirSync(`${dir}/research/p1`, { recursive: true });
+  fs.writeFileSync(
+    `${dir}/research/p1/text.txt`,
+    "main review audit the logs. Zero bytes copied. Rewind any file.",
+  );
+  try {
+    const sb = good();
+    sb.scenes = [
+      withScreen(ctaScene(), {
+        trunk: "main",
+        branches: [{ name: "review", label: "audit the logs" }],
+        caption: "Zero bytes copied",
+        rewindLabel: "Rewind any file",
+      }),
+    ];
+    writeJSON(`${dir}/plan.json`, { stands: "for sb" }); // the export is stubbed: Python is tested on its own
+    const planStoryboard = () => structuredClone(sb);
+    const opts = { fromPlan: true, planStoryboard, log: () => {} };
+    await assert.rejects(() => makeVideoScript(slug, opts), /isn't approved/);
+    writeJSON(`${dir}/approval.json`, {
+      approvedAt: "2026-01-01T00:00:00Z",
+      hash: storyboardHash(sb),
+    });
+    const { script, meta } = await makeVideoScript(slug, opts);
+    assert.equal(
+      script.scenes[0].say,
+      "Fork a drive without copying anything.",
+    );
+    assert.equal(meta.valid, true, meta.problems.join("\n"));
+    assert.match(meta.writer, /approved plan/);
+    sb.scenes[0].say = "Edited in the plan."; // the plan changed after approval
+    await assert.rejects(
+      () => makeVideoScript(slug, opts),
+      /changed after it was approved/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("rounded shorthand is sourced; single UI words are not 'copied'; real copies still are", () => {
   const research = "498,213 items. Local engine shared state.";
   const ex = {

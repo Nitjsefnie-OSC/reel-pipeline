@@ -15,8 +15,9 @@
  *   node scripts/studio.mjs status   <slug>
  *   node scripts/studio.mjs compose  <slug> [--scene N] [--all] [--model]
  *                                    make the on-screen content of each scene (done by draft; use after edits)
- *   node scripts/studio.mjs script   <slug> [--check]  approved storyboard → video.json (no model: voice lines and
- *                                    on-screen content copied as approved); --check re-checks a hand-edited video.json
+ *   node scripts/studio.mjs script   <slug> [--check] [--plan]  approved storyboard → video.json (no model: voice
+ *                                    lines and on-screen content copied as approved); --check re-checks a hand-edited
+ *                                    video.json; --plan builds from plan.json (its storyboard must be the approved one)
  *   node scripts/studio.mjs build    <slug> [--no-qa]         refuses unless the current storyboard is approved; then runs QA
  *   node scripts/studio.mjs qa       <slug>                   stems + measurements + pass/warn/fail checks of the built video
  *
@@ -567,7 +568,10 @@ async function main() {
     case "script": {
       const slug = need(slugArg, "<slug>");
       try {
-        await makeVideoScript(slug, { checkOnly: Boolean(args.check) });
+        await makeVideoScript(slug, {
+          checkOnly: Boolean(args.check),
+          fromPlan: Boolean(args.plan),
+        });
       } catch (err) {
         console.error(err.message);
         process.exit(err.code || 1);

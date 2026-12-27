@@ -1,6 +1,7 @@
 """plan.json: load (migrating older versions) and check the edit plan.
 
 python -m studio_api.plan check <plan.json>    prints the problems; exit 1 if there are any, 2 if unreadable
+python -m studio_api.plan storyboard <plan.json>    prints the plan's storyboard (studio script --plan)
 python -m studio_api.plan import <storyboard.json> [aspect]
     writes plan.json beside it (never over one); aspect defaults to the one the studio builds
 """
@@ -151,7 +152,24 @@ def import_storyboard(path: Path, aspect: str | None) -> int:
     return 0
 
 
+def export_storyboard(path: Path) -> int:
+    from studio_api.plan_import import plan_to_storyboard
+
+    try:
+        data = json.loads(path.read_text("utf8"))
+        load_plan(data)  # a valid plan first, so the error says what is wrong with it
+        sb = plan_to_storyboard(data)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        print(f"cannot export {path}: {type(e).__name__}: {e}")
+        return 2
+    sys.stdout.reconfigure(encoding="utf8")  # type: ignore[union-attr]  # Windows consoles default to cp1252
+    print(json.dumps(sb, ensure_ascii=False))
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) == 2 and argv[0] == "storyboard":
+        return export_storyboard(Path(argv[1]))
     if len(argv) in (2, 3) and argv[0] == "import":
         return import_storyboard(Path(argv[1]), argv[2] if len(argv) == 3 else None)
     if len(argv) != 2 or argv[0] != "check":
