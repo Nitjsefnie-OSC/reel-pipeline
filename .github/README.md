@@ -41,6 +41,8 @@ You tell it about your product and the kind of video you want. It:
 ## Try it
 
 You need a computer with a recent NVIDIA graphics card (8 GB), 16 GB of memory and about 25 GB of free space.
+The first setup downloads about 20 GB (about 10 GB without the 3D objects) and takes one to two hours on a
+normal connection; after that, each video takes minutes.
 Other computers: see the [hardware table](../README.md#hardware-and-platforms).
 
 ```bash
@@ -76,7 +78,7 @@ can go to this level: the watch, the 3D shots and the voice were all made with r
 
 - **Is it really free?** For individuals and companies of up to 3 people, yes: you need the computer and the
   electricity, nothing else. Larger companies need a [Remotion licence](https://www.remotion.dev/docs/license) for
-  the video engine.
+  the video engine, [about $25 per month per person who renders](https://www.remotion.dev/docs/license/pricing).
 - **Can an AI agent approve for me?** Only if you give it time-limited permission. The approve step is a guardrail
   and an audit log for agents that follow the rules, not a sandbox: a program with full access to your computer
   could get around it.
