@@ -258,6 +258,11 @@
           "title": "Transitionin",
           "type": "string"
         },
+        "camera": {
+          "default": "",
+          "title": "Camera",
+          "type": "string"
+        },
         "proves": {
           "default": "",
           "title": "Proves",

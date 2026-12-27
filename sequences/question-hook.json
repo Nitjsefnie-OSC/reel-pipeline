@@ -6,7 +6,7 @@
     {
       "id": "sky",
       "shots": [
-        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "none", "camera": "push"},
+        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "cut", "camera": "push"},
         {"slot": "turn", "block": "legacy.word-swap", "durBeats": 6, "transitionIn": "white-flash", "camera": "float"},
         {"slot": "answer", "block": "legacy.end-card", "durBeats": 8, "transitionIn": "dissolve", "camera": "pull"}
       ]
@@ -14,7 +14,7 @@
     {
       "id": "punch",
       "shots": [
-        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "none", "camera": "push-fast"},
+        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "cut", "camera": "push-fast"},
         {"slot": "answer", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "whip-up", "camera": "punch"},
         {"slot": "product", "block": "legacy.end-card", "durBeats": 8, "transitionIn": "blur-swipe", "camera": "pull"}
       ]
@@ -22,7 +22,7 @@
     {
       "id": "orb",
       "shots": [
-        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "none", "camera": "float"},
+        {"slot": "question", "block": "legacy.type-sky", "durBeats": 6, "transitionIn": "cut", "camera": "float"},
         {"slot": "product", "block": "legacy.orb-agents", "durBeats": 6, "transitionIn": "orb-zoom", "camera": "push"},
         {"slot": "answer", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "dissolve", "camera": "float"}
       ]

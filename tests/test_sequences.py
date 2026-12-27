@@ -41,6 +41,17 @@ def test_seed_library_loads() -> None:
         ({"variants": SEQ["variants"][:1]}, "at least 2"),
         ({"variants": [SEQ["variants"][0], SEQ["variants"][0]]}, "variant ids"),
         ({"fits": ["intro"]}, "fits"),
+        (
+            {
+                "variants": [
+                    {
+                        **SEQ["variants"][0],
+                        "shots": [{**SEQ["variants"][0]["shots"][0], "camera": "zoom"}] * 3,
+                    }
+                ]
+            },
+            "camera",
+        ),
     ],
 )
 def test_sequence_model_refuses(change: dict[str, Any], error: str) -> None:
@@ -84,6 +95,7 @@ def test_expand_gives_plan_shots() -> None:
     slots = {s.slot: {"line": f"{s.slot} text"} for s in v.shots}
     shots = expand(seq.id, v.id, slots)
     assert [s["sequence"] for s in shots] == [f"{seq.id}/{v.id}"] * len(v.shots)
+    assert [s["camera"] for s in shots] == [s.camera for s in v.shots]
     assert shots[0]["layers"][0]["params"]["line"] == f"{v.shots[0].slot} text"
     assert problem_list(load_plan(plan(shots)), length=False) == []
     with pytest.raises(ValueError, match="slot"):
@@ -100,3 +112,9 @@ def test_unknown_sequence_is_a_problem() -> None:
     ]
     kinds = [(shot, kind) for shot, kind, _ in problem_list(load_plan(plan(shots)), length=False)]
     assert kinds == [("1", "unknown-sequence"), ("2", "unknown-sequence")]
+
+
+def test_library_error_names_the_file(tmp_path: Path) -> None:
+    (tmp_path / "typo.json").write_text(json.dumps({**SEQ, "fits": ["intro"]}), "utf8")
+    with pytest.raises(ValueError, match=r"^typo\.json: "):
+        load_library(tmp_path)

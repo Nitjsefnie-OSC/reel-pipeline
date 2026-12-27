@@ -133,6 +133,7 @@ class Shot(_File):
     beat: str = ""  # the story beat this shot serves
     sequence: str = ""  # the library sequence (and variant) this shot belongs to, e.g. "reveal-detail/b"
     transition_in: str = "cut"
+    camera: str = ""  # the camera move inside the shot, e.g. "push" (CameraMotion in src/types.ts)
     proves: str = ""
 
 

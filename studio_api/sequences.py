@@ -20,9 +20,10 @@ from studio_api.models import Positive, _File
 LIBRARY = Path(__file__).parents[1] / "sequences"
 
 
-# As SceneTransitionType and CameraMotion in src/types.ts (plus a plain "cut"), so a typo fails on load.
+# As SceneTransitionType and CameraMotion in src/types.ts, so a typo fails on load. "cut" (the plan's default)
+# stands for its "none": one spelling for no transition.
 Transition = Literal[
-    "cut", "none", "dissolve", "pop", "whip-up", "whip-left", "zoom", "white-flash", "orb-zoom", "macro-pull",
+    "cut", "dissolve", "pop", "whip-up", "whip-left", "zoom", "white-flash", "orb-zoom", "macro-pull",
     "blur-swipe",
 ]  # fmt: skip
 Camera = Literal["none", "push", "push-fast", "pull", "float", "punch"]
@@ -67,7 +68,10 @@ def load_library(folder: Path = LIBRARY) -> dict[str, Sequence]:
     out: dict[str, Sequence] = {}
     problems: list[str] = []
     for path in sorted(folder.glob("*.json")):
-        seq = Sequence.model_validate_json(path.read_text("utf8"))
+        try:
+            seq = Sequence.model_validate_json(path.read_text("utf8"))
+        except ValueError as e:  # pydantic's error names the field, not the file
+            raise ValueError(f"{path.name}: {e}") from e
         if seq.id in out:
             problems.append(f'{path.name}: duplicate sequence id "{seq.id}"')
         out[seq.id] = seq
@@ -108,6 +112,7 @@ def expand(sequence_id: str, variant_id: str, slots: dict[str, dict[str, JsonVal
             "sequence": f"{sequence_id}/{variant_id}",
             "durBeats": s.dur_beats,
             "transitionIn": s.transition_in,
+            "camera": s.camera,
             "layers": [{"block": s.block, "params": {**s.params, **slots.get(s.slot, {})}}],
         }
         for s in variant.shots
