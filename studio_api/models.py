@@ -343,7 +343,7 @@ def json_schemas() -> dict[str, dict[str, Any]]:
 
 
 def _plain(schema: Any) -> Any:
-    """Drop OpenAPI's `discriminator`, not a JSON Schema keyword; each op's `const` already tells oneOf apart."""
+    """Drop OpenAPI's `discriminator` (not JSON Schema); each op's `const` already tells oneOf apart."""
     if isinstance(schema, dict):
         return {k: _plain(v) for k, v in schema.items() if k != "discriminator"}
     return [_plain(v) for v in schema] if isinstance(schema, list) else schema
