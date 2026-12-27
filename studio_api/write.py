@@ -11,6 +11,7 @@ step (critique 2, C6). A caller (the `studio write` command) asks the model; thi
 from __future__ import annotations
 
 import json
+import re
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -19,13 +20,22 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from studio_api.blocks import SCENES
-from studio_api.plan import _publish, load_plan, plan_problems
+from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC
 from studio_api.sequences import SEQUENCES, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
 HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
 Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
+# shortcut: a keyword list, not a classifier (critique 2, C4); upgrade when the C4-T1 test set exists.
+SENSITIVE = {
+    "religion": r"islam\w*|muslim|quran|hadith|allah|god|church|bible|christian\w*|jew\w*|hindu\w*|pray\w*"
+    r"|halal|haram|fatwa|sin|scholar\w*|religio\w*|faith",
+    "health": r"health\w*|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*|cancer|diet\w*|vaccin\w*"
+    r"|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
+    "law": r"law\w*|legal\w*|court\w*|sue|lawsuit\w*|contract\w*|visa\w*|divorce\w*",
+    "money": r"invest\w*|stock\w*|crypto\w*|loan\w*|debt\w*|financ\w*|trading|mortgage\w*|tax\w*",
+}
 
 
 class _Step(BaseModel):
@@ -92,6 +102,20 @@ SHOWS = schema_of(Slot)
 FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
 
 
+def _sensitive(text: str) -> list[str]:
+    return [k for k, rx in SENSITIVE.items() if re.search(rf"\b(?:{rx})\b", text, re.I)]
+
+
+def _norm(s: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9']+", s.lower().replace("\u2019", "'")))
+
+
+def _numbers(s: str) -> set[str]:
+    # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
+    # claim ledger (critique 2, C3) replaces this check.
+    return set(re.findall(r"\d+(?:[.,]\d+)?", s))
+
+
 def _research(project: Path) -> str:
     """The project's research text, as loadSources in scripts/studio/project.mjs reads it."""
     folder = project / "research"
@@ -117,10 +141,18 @@ def _recent(project: Path) -> list[str]:
     return [s for s in out if s]
 
 
-RULES = (
-    "You write short social videos. Plain words, one idea per line. Never invent numbers, names or "
-    "facts: use only what the brief and facts say; with no facts given, stay qualitative."
-)
+def _rules(sensitive: list[str]) -> str:
+    rules = (
+        "You write short social videos. Plain words, one idea per line. Never invent numbers, names or "
+        "facts: use only what the brief and facts say; with no facts given, stay qualitative."
+    )
+    if sensitive:
+        rules += (
+            f" This topic is sensitive ({', '.join(sensitive)}): never state a ruling, cure or advice in"
+            ' your own voice. Quote named sources instead ("According to ...", "Scholars such as ... say"),'
+            " and say when opinions differ."
+        )
+    return rules
 
 
 class _Run:
@@ -132,6 +164,8 @@ class _Run:
         self.research = _research(folder.parent)
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
         self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
+        self.sensitive = _sensitive(f"{self.brief.brief}\n{self.research}")
+        self.system = _rules(self.sensitive)
 
     def read(self, step: str, check: Any) -> tuple[Any, dict[str, Any] | None]:
         """(the step's checked answer or None, the request to make when there is none)."""
@@ -157,7 +191,7 @@ class _Run:
             "step": step,
             "file": f"{step}.json",
             "attempt": retry["attempt"],
-            "system": RULES,
+            "system": self.system,
             "prompt": prompt,
             "schema": schema,
         }
@@ -262,6 +296,28 @@ def next_step(folder: Path) -> dict[str, Any]:
         )
 
     plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
+    if problems:
+        fix, retry = run.read(
+            "fix", lambda d: (check_script({"lines": d["lines"]}).lines, check_slots(d["shots"]))
+        )
+        if retry is not None and "error" not in retry:
+            listing = "\n".join(f"- {p}" for p in problems)
+            return run.request(
+                "fix",
+                retry,
+                f"Core promise: {outline.core_promise}\nVoice lines: {json.dumps(script.lines)}\n"
+                f"Shots: {json.dumps(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
+                f"{listing}\nReturn all lines and shots again with these problems fixed, nothing else "
+                "changed.",
+                _obj(
+                    {
+                        "lines": {"type": "array", "items": {"type": "string"}, "minItems": n, "maxItems": n},
+                        "shots": _obj({k: SHOWS for k, _, _ in slots}),
+                    }
+                ),
+            )
+        if fix is not None:
+            plan, problems = _assemble(run, outline, fix[0], variants, fix[1], target)
     return _publish_plan(folder, plan, problems)
 
 
@@ -293,6 +349,7 @@ def _assemble(
     target: float,
 ) -> tuple[dict[str, Any], list[str]]:
     shots: list[dict[str, Any]] = []
+    beat_of: list[int] = []  # each shot's beat index (two beats may share a role)
     for i, (seq, var) in enumerate(variants):
         title = SEQUENCES[seq].title
         slots: dict[str, dict[str, JsonValue]] = {
@@ -306,10 +363,14 @@ def _assemble(
         for s in part:
             s |= {"beat": outline.beats[i].role, "proves": outline.beats[i].idea}
         shots += part
+        beat_of += [i] * len(part)
     for n, s in enumerate(shots):
         s["id"] = str(n + 1)  # numeric, so the plan also exports to a storyboard
     beats = sum(s["durBeats"] for s in shots)
     bpm = round(beats * 60 / target, 2)  # timing is code: the sequences' beats fill the target exactly
+    open_questions = [f"sensitive: true ({', '.join(run.sensitive)}): a person checks every quote"] * bool(
+        run.sensitive
+    )
     plan = {
         "schemaVersion": 1,
         "project": run.dir.parent.name,
@@ -335,15 +396,33 @@ def _assemble(
             "styleNotes": run.brief.brief,
         },
         "shots": shots,
-        "openQuestions": [],
+        "openQuestions": open_questions,
     }
     problems = plan_problems(load_plan(plan))
+    known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
+    for s in shots:
+        text = f"{s.get('say', '')} {s['layers'][0]['params']['shows']}"
+        problems += [
+            f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
+        ]
+    if _norm(outline.core_promise) not in _norm(lines[-1]):
+        problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
+    for i, line in enumerate(lines):
+        sec = sum(
+            shot_seconds(None, s["durBeats"], bpm) or 0 for s, b in zip(shots, beat_of, strict=True) if b == i
+        )
+        words = len(_norm(line).split())
+        if words > WORDS_PER_SEC * sec * 1.15:
+            problems.append(
+                f"line {i + 1}: {words} words is too long for {sec:.1f} s "
+                f"(at most {int(WORDS_PER_SEC * sec)})"
+            )
     return plan, problems
 
 
 def _publish_plan(folder: Path, plan: dict[str, Any], problems: list[str]) -> dict[str, Any]:
     """plan.json beside write/, or plan-<time>.json when one exists (never written over)."""
-    plan["openQuestions"] += [f"plan check: {p}" for p in problems]
+    plan["openQuestions"] += [f"writer check: {p}" for p in problems]
     text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     out = folder.parent / "plan.json"
     if out.exists():

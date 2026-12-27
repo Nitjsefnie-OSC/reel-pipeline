@@ -24,7 +24,13 @@ def answer(req: dict[str, Any]) -> Any:
         return STUB[req["step"]]
     if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in req["schema"]["properties"].items()}
-    return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}  # slots
+    if req["step"] == "slots":
+        return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}
+    return {"lines": SCRIPT["lines"], "shots": answer({**req, "step": "slots", "schema": shots_schema(req)})}
+
+
+def shots_schema(req: dict[str, Any]) -> Any:
+    return req["schema"]["properties"]["shots"]
 
 
 def run(d: Path, model: Any = answer, limit: int = 12) -> tuple[dict[str, Any], list[str]]:
@@ -93,6 +99,32 @@ def test_variants_differ_from_other_projects_recent_plans(tmp_path: Path) -> Non
     a = {s["sequence"] for s in json.loads((tmp_path / "yawn" / "plan.json").read_text("utf8"))["shots"]}
     b = {s["sequence"] for s in json.loads((tmp_path / "yawn2" / "plan.json").read_text("utf8"))["shots"]}
     assert a.isdisjoint(b)  # same seed, same choices: the history still changes every variant
+
+
+def test_invented_numbers_and_missing_promise_go_back_once(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    bad = {"lines": ["Why do we yawn?", "We yawn 20 times a day.", "Follow for more."]}
+    seen: list[dict[str, Any]] = []
+
+    def model(req: dict[str, Any]) -> Any:
+        seen.append(req)
+        if req["step"] in ("script", "fix"):
+            return {**answer(req), **bad} if req["step"] == "fix" else bad
+        return answer(req)
+
+    done, steps = run(d, model)
+    assert steps == ["outline", "script", "choose", "slots", "fix"]
+    assert '"20"' in seen[-1]["prompt"] and PROMISE in seen[-1]["prompt"]
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert any('"20"' in q for q in plan["openQuestions"]) and done["problems"]
+
+
+def test_sensitive_brief_is_flagged_and_asks_for_quotes(tmp_path: Path) -> None:
+    d = brief(tmp_path, "a short: can you cut off toxic family in Islam?")
+    assert "quote" in next_step(d)["system"].lower()
+    run(d)
+    plan = json.loads((d.parent / "plan.json").read_text("utf8"))
+    assert any(q.startswith("sensitive: true") for q in plan["openQuestions"])
 
 
 def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
