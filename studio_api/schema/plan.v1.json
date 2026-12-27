@@ -119,24 +119,13 @@
         },
         "fps": {
           "default": 30,
+          "exclusiveMinimum": 0,
           "title": "Fps",
           "type": "integer"
-        },
-        "seconds": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "number"
-            }
-          ],
-          "title": "Seconds"
         }
       },
       "required": [
-        "aspect",
-        "seconds"
+        "aspect"
       ],
       "title": "PlanFormat",
       "type": "object"

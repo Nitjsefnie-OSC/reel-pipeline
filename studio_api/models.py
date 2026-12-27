@@ -17,7 +17,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any, Literal, TypeVar, get_args
 
-from pydantic import BaseModel, ConfigDict, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from pydantic.alias_generators import to_camel
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
@@ -105,8 +105,7 @@ class Storyboard(_File):
 
 class PlanFormat(_File):
     aspect: Literal["9:16", "16:9", "1:1"]
-    fps: int = 30
-    seconds: int | float  # the target length; shots must add up to 85-115% of it
+    fps: int = Field(30, gt=0)  # the target length is story.targetSec (one place, not two)
 
 
 class PlanMusic(_File):

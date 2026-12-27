@@ -41,7 +41,7 @@ def shot(i: str, sec: float | None = 2.0, beats: float | None = None, layers: An
 def plan(**over: Any) -> dict[str, Any]:
     p: dict[str, Any] = {
         "project": "demo",
-        "format": {"aspect": "9:16", "fps": 30, "seconds": 6},
+        "format": {"aspect": "9:16", "fps": 30},
         "findings": FINDINGS,
         "story": STORY,
         "shots": [shot("s1"), shot("s2"), shot("s3")],
@@ -108,6 +108,18 @@ def test_total_length_must_be_near_the_target() -> None:
     assert any("total 10.0 s is outside 85-115% of 6 s" in x for x in plan_problems(long))
 
 
+def test_exactly_115_percent_passes_despite_float_rounding() -> None:
+    edge = load_plan(plan(shots=[shot("s1", sec=3.45), shot("s2", sec=3.45)]))  # 6.9 s = 115% of 6 s
+    assert plan_problems(edge) == []
+
+
+def test_target_and_fps_must_be_positive() -> None:
+    zero = load_plan(plan(story={**STORY, "targetSec": 0}, shots=[]))
+    assert any("targetSec must be above 0" in x for x in plan_problems(zero))
+    with pytest.raises(ValidationError):
+        load_plan(plan(format={"aspect": "9:16", "fps": 0}))
+
+
 def test_beats_need_a_tempo_and_count_toward_the_total() -> None:
     no_tempo = load_plan(plan(shots=[shot("s1", sec=None, beats=12)]))
     assert any("durBeats needs music.bpm" in x for x in plan_problems(no_tempo))
@@ -124,3 +136,8 @@ def test_check_command_exits_non_zero_on_problems(tmp_path: Path) -> None:
     out = subprocess.run([*run, str(bad)], capture_output=True, text=True)
     assert out.returncode == 1
     assert "no layers" in out.stdout
+    for broken in ("{not json", json.dumps(plan(schemaVersion=99)), json.dumps(plan(extra=1))):
+        bad.write_text(broken, "utf8")
+        out = subprocess.run([*run, str(bad)], capture_output=True, text=True)
+        assert out.returncode == 2 and "cannot read" in out.stdout and "Traceback" not in out.stderr
+    assert subprocess.run([*run, str(tmp_path / "missing.json")], capture_output=True).returncode == 2

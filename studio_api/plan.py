@@ -11,10 +11,13 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from pydantic import ValidationError
+
 from studio_api.models import Plan
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
+EPS = 1e-6  # 1.15 * 6 is 6.8999999999999995 in floats: a 6.9 s plan must still pass
 # schemaVersion N -> N+1. A Plan change bumps PLAN_VERSION and adds its step here: saved plans keep loading.
 MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
 
@@ -67,9 +70,11 @@ def plan_problems(plan: Plan) -> list[str]:
         if sec < MIN_SHOT_SEC:
             problems.append(f"{s.id}: {sec:.2f} s is shorter than {MIN_SHOT_SEC} s")
         total += sec
-    target = float(plan.format.seconds)
-    if not problems and not 0.85 * target <= total <= 1.15 * target:
-        problems.append(f"total {total:.1f} s is outside 85-115% of {plan.format.seconds} s")
+    target = float(plan.story.target_sec)
+    if target <= 0:
+        problems.append(f"story.targetSec must be above 0 (got {plan.story.target_sec})")
+    elif not problems and not 0.85 * target - EPS <= total <= 1.15 * target + EPS:
+        problems.append(f"total {total:.1f} s is outside 85-115% of {plan.story.target_sec} s")
     return problems
 
 
@@ -77,7 +82,11 @@ def main(argv: list[str]) -> int:
     if len(argv) != 2 or argv[0] != "check":
         print(__doc__)
         return 2
-    plan = load_plan(json.loads(Path(argv[1]).read_text("utf8")))
+    try:
+        plan = load_plan(json.loads(Path(argv[1]).read_text("utf8")))
+    except (OSError, json.JSONDecodeError, PlanVersionError, ValidationError) as e:
+        print(f"cannot read {argv[1]}: {e}")
+        return 2  # unreadable; 1 means readable but with problems
     problems = plan_problems(plan)
     for p in problems:
         print(p)
