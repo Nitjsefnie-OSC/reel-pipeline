@@ -22,6 +22,7 @@ import {
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
 import { type DiagramProps, Flow, Process } from "./diagrams";
+import { Callout, Chart, Compare, Gauge } from "./diagramsData";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
@@ -239,6 +240,10 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "caption.karaoke": Karaoke,
   "diagram.flow": diagram("diagram.flow", Flow),
   "diagram.process": diagram("diagram.process", Process),
+  "diagram.compare": diagram("diagram.compare", Compare),
+  "diagram.gauge": diagram("diagram.gauge", Gauge),
+  "diagram.callout": diagram("diagram.callout", Callout),
+  "diagram.chart": diagram("diagram.chart", Chart),
 };
 sameIds(
   shared.blocks.map((b) => b.id),

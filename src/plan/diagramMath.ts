@@ -12,6 +12,17 @@ export function strings(
   return (ok.length ? ok : fallback).slice(0, max);
 }
 
+/** A list of finite numbers, at most `max`, or the fallback. */
+export const numbers = (
+  v: unknown,
+  fallback: readonly number[],
+  max: number,
+): number[] =>
+  (Array.isArray(v) && v.length && v.every((n) => Number.isFinite(n))
+    ? (v as number[])
+    : fallback
+  ).slice(0, max);
+
 export const clampTo = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
 
@@ -45,6 +56,24 @@ export function staggerStarts(
   return Array.from({ length: n }, (_, i) =>
     Math.round(lead + Math.max(0, gap) * i),
   );
+}
+
+/** The callout's label centre: on the side of the point with more room, above it unless it is near the top. */
+export function calloutLabel(
+  x: number,
+  y: number,
+  area: ReturnType<typeof diagramArea>,
+  width: number,
+  height: number,
+) {
+  const px = x * width;
+  const py = y * height;
+  const dx = width * 0.22 * (px > width / 2 ? -1 : 1);
+  const dy = height * 0.11 * (py - height * 0.12 < area.top ? 1 : -1);
+  return {
+    x: clampTo(px + dx, area.left + width * 0.15, area.right - width * 0.15),
+    y: clampTo(py + dy, area.top, area.bottom),
+  };
 }
 
 /** A one-line label's font size: `size` when the text fits, else shrunk to fit, never below `min` of it (CSS then ellipsizes). */
