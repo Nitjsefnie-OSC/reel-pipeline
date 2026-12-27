@@ -7,13 +7,13 @@ changed. base_hash must be the plan's current hash, so an edit made on an older 
 from __future__ import annotations
 
 import copy
-import re
+from collections import Counter
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
 from studio_api.models import Plan, Shot, storyboard_hash, to_json
-from studio_api.plan import migrate_plan, plan_problems
+from studio_api.plan import migrate_plan, problem_list
 
 
 class PlanOpError(ValueError):
@@ -29,7 +29,8 @@ def plan_hash(plan: dict[str, Any]) -> str:
 
 
 class _Op(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)  # "2" and true are not indexes
+    # strict: "2" and true are not indexes; no NaN or inf, which the plan hash cannot encode
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True, allow_inf_nan=False)
 
 
 class Set(_Op):
@@ -82,11 +83,8 @@ Op = Annotated[Set | SetParam | SetBlock | SwapAsset | Move | Insert | Remove, F
 OPS: TypeAdapter[list[Op]] = TypeAdapter(list[Op])
 
 
-def _kind(problem: str) -> str:
-    """A problem without its numbers ("s2: 0.40 s is shorter..." -> "s2: # s is shorter..."), so a shot made
-    better but not yet fixed is the same problem, not a new one. The shot id before ": " is kept whole."""
-    shot, sep, rest = problem.partition(": ")
-    return shot + sep + re.sub(r"\d+(\.\d+)?", "#", rest) if sep else problem
+def _counts(plan: Plan) -> Counter[tuple[str, str]]:
+    return Counter((shot, kind) for shot, kind, _ in problem_list(plan, length=False))
 
 
 def _find(shots: list[dict[str, Any]], sid: str) -> int:
@@ -143,7 +141,8 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
         raise PlanConflict("the plan changed since it was read: reload it and redo the edit")
     try:
         out = migrate_plan(copy.deepcopy(plan))  # edits work on the current version of the plan
-        before = {_kind(p) for p in plan_problems(Plan.model_validate(out, strict=True), length=False)}
+        before = _counts(Plan.model_validate(out, strict=True))
+        out["shots"] = [to_json(Shot.model_validate(s)) for s in out["shots"]]  # file form (camelCase keys)
     except ValueError as e:
         raise PlanOpError(f"the plan is invalid before any edit: {e}") from e
     try:
@@ -153,10 +152,11 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
     for op in parsed:
         _apply(out["shots"], op)
     try:  # the result must be valid with the types it is saved with ("3" is not a number, true is not 1)
-        problems = plan_problems(Plan.model_validate(out, strict=True), length=False)
+        after = Plan.model_validate(out, strict=True)
     except ValueError as e:  # ValidationError is a ValueError
         raise PlanOpError(f"the edit makes an invalid plan: {e}") from e
-    new = [p for p in problems if _kind(p) not in before]  # problems already there don't block other edits
+    grown = {k for k, n in _counts(after).items() if n > before[k]}  # problems already there don't block
+    new = [text for shot, kind, text in problem_list(after, length=False) if (shot, kind) in grown]
     if new:  # unrenderable; the total-length check stays advice while editing
         raise PlanOpError(f"the edit makes an unrenderable plan: {'; '.join(new)}")
     return out

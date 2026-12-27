@@ -93,6 +93,37 @@ def test_improving_a_problem_shot_is_allowed_but_breaking_another_is_not() -> No
         run(p, {"op": "set", "shot": "s1", "field": "durSec", "value": 0.2})  # a new shot with the problem
 
 
+def test_a_second_copy_of_an_existing_problem_is_refused() -> None:
+    p = base()
+    p["shots"][0]["layers"].append({"block": "legacy.missing"})  # s1: one unknown block already
+    with pytest.raises(PlanOpError, match="unknown block"):
+        run(p, {"op": "setBlock", "shot": "s1", "layer": 0, "block": "legacy.missing"})
+
+
+def test_a_shot_id_with_a_colon_does_not_hide_a_new_problem() -> None:
+    p = base()
+    p["shots"][0] = shot("part: 1", layers=[])
+    with pytest.raises(PlanOpError, match="no layers"):
+        run(
+            p,
+            {"op": "remove", "shot": "part: 1"},
+            {"op": "insert", "at": 0, "shot": shot("part: 2", layers=[])},
+        )
+
+
+def test_a_snake_case_shot_can_change_its_length() -> None:
+    p = base()
+    p["shots"][1] = {"id": "s2", "layers": [{"block": "legacy.stat"}], "dur_sec": 2}
+    out = run(p, {"op": "set", "shot": "s2", "field": "durSec", "value": 3})
+    assert out["shots"][1] == {"id": "s2", "layers": [{"block": "legacy.stat"}], "durSec": 3}
+
+
+@pytest.mark.parametrize("value", [float("nan"), {"deep": [float("inf")]}])
+def test_non_finite_op_values_are_refused(value: Any) -> None:
+    with pytest.raises(PlanOpError):
+        run(base(), {"op": "setParam", "shot": "s1", "layer": 0, "key": "k", "value": value})
+
+
 def test_a_loosely_typed_input_is_reported_as_the_plans_fault() -> None:
     p = base()
     p["format"]["fps"] = "30"
@@ -110,7 +141,7 @@ def test_an_inserted_shot_is_stored_in_file_form() -> None:
 
 def test_removing_the_last_shot_is_refused_even_with_a_bad_target() -> None:
     p = base()
-    p["story"]["targetSec"] = 0
+    p["story"] = {**p["story"], "targetSec": 0}  # a copy: plan() shares STORY between tests
     with pytest.raises(PlanOpError, match="no shots"):
         run(p, {"op": "remove", "shot": "s1"}, {"op": "remove", "shot": "s2"}, {"op": "remove", "shot": "s3"})
 
