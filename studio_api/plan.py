@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from studio_api.blocks import BLOCKS
-from studio_api.models import Plan
+from studio_api.models import Plan, to_json
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
@@ -157,8 +157,7 @@ def export_storyboard(path: Path) -> int:
 
     try:
         data = json.loads(path.read_text("utf8"))
-        load_plan(data)  # a valid plan first, so the error says what is wrong with it
-        sb = plan_to_storyboard(data)
+        sb = plan_to_storyboard(to_json(load_plan(data)))  # the migrated plan, with only the keys it set
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"cannot export {path}: {type(e).__name__}: {e}")
         return 2

@@ -26,6 +26,7 @@ import {
   loadSources,
   projectDir,
   readJSON,
+  ROOT,
   writeJSON,
 } from "./project.mjs";
 
@@ -44,7 +45,7 @@ export function planStoryboard(file) {
     const out = execFileSync(
       "uv",
       ["run", "python", "-m", "studio_api.plan", "storyboard", file],
-      { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
     );
     return JSON.parse(out);
   } catch (err) {
