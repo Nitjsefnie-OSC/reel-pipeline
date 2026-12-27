@@ -47,9 +47,9 @@ export const KaraokeCaption: React.FC<{
     .split(",")
     .map((f) => f.trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
+  // Inter last: digits, punctuation and Latin names in an Urdu line set in a script font
   const families = [
-    ...(named.length ? named : [INTER_FONT]),
-    ...(script ? [script] : []),
+    ...new Set([...named, ...(script ? [script] : []), INTER_FONT]),
   ];
   const missing = uncoveredChars(text, families, FONT_FACES);
   if (missing.length)

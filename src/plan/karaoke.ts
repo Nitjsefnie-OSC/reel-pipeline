@@ -35,7 +35,7 @@ const CLAUSE_END = new RegExp(`(?:[,;:،؛…]|\\.\\.\\.)${CLOSERS}`);
 const SENTENCE_END = new RegExp(`[.!?؟۔]${CLOSERS}`);
 // "Dr." and "U.S." end in a full stop but not a sentence
 const NOT_AN_END =
-  /^(?:(?:\p{L}\.){2,}|(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|No)\.)$/iu;
+  /^(?:(?:\p{L}\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co|vs|etc)\.)$/u;
 
 /**
  * Lines of at most `perLine` words (a clause or sentence end closes a line early), pages of at most `maxLines`
@@ -96,11 +96,12 @@ export function activeWord(
 
 // Arabic script only: Hebrew also reads right to left, but no Hebrew font is vendored yet
 const RTL_CHAR = /[\u0600-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
-const STRONG_CHAR = /[\p{L}]/u;
 
-/** True when the first letter of the text is Arabic script (Urdu, Arabic, Persian): the line reads right to left. */
-export const isRtl = (text: string): boolean =>
-  RTL_CHAR.test([...text].find((c) => STRONG_CHAR.test(c)) ?? "");
+/** True when most letters are Arabic script (Urdu, Arabic, Persian), so "Acme ایک آسان ایپ" reads right to left. */
+export function isRtl(text: string): boolean {
+  const letters = [...text].filter((c) => /\p{L}/u.test(c));
+  return letters.filter((c) => RTL_CHAR.test(c)).length * 2 > letters.length;
+}
 
 // Letters Urdu uses and Arabic does not: ٹ ڈ ڑ ں ھ ہ ۂ ۃ ے ۓ
 const URDU_ONLY = /[\u0679\u0688\u0691\u06BA\u06BE\u06C1-\u06C3\u06D2\u06D3]/;

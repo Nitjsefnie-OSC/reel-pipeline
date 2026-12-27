@@ -60,13 +60,13 @@ test("lines hold perLine words, pages two lines; sentence ends close a page, com
 
 test("Dr., U.S. and ... don't end a page; a quote after a stop does; Urdu ۔ and ، work like . and ,", () => {
   const w = timedWords(
-    "Dr. Smith met U.S. officials. Wait... what?! “Stop.” ایک، دو تین۔ چار",
+    "Dr. Smith of Acme Inc. met U.S. officials. Wait... what?! “Stop.” ایک، دو تین۔ چار",
     undefined,
     30,
     300,
   );
   assert.deepEqual(chunkPages(w, 4, 2, 300).map(texts), [
-    ["Dr. Smith met U.S.", "officials."],
+    ["Dr. Smith of Acme", "Inc. met U.S. officials."],
     ["Wait...", "what?!"],
     ["“Stop.”"],
     ["ایک،", "دو تین۔"],
@@ -89,11 +89,11 @@ test("the lit word is the last one started, and stays lit through a pause", () =
   assert.equal(pageAt([], 0), null);
 });
 
-test("RTL and script fonts: the first letter decides; Urdu letters pick Nastaliq, other Arabic Naskh", () => {
-  assert.equal(isRtl("یہ بہت آسان ہے"), true);
+test("RTL and script fonts: most letters decide; Urdu letters pick Nastaliq, other Arabic Naskh", () => {
+  assert.equal(isRtl("Acme ایک آسان ایپ ہے"), true); // most letters decide
   assert.equal(isRtl("«۲» هذا سهل"), true); // punctuation and digits are skipped
   assert.equal(isRtl("שלום"), false); // no Hebrew font vendored yet
-  assert.equal(isRtl("Acme ایک"), false);
+  assert.equal(isRtl("Get Acme ایک"), false);
   assert.equal(scriptFont("یہ بہت آسان ہے"), "Noto Nastaliq Urdu");
   assert.equal(scriptFont("هذا سهل جدا"), "Noto Naskh Arabic");
   assert.equal(scriptFont("Fast and safe"), null);
