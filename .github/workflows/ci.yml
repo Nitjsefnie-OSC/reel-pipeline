@@ -142,3 +142,28 @@ jobs:
 
       - name: Pytest
         run: uv run --locked --python 3.11 --extra dev pytest
+
+  macos:
+    name: macOS (studio tests, pytest)
+    runs-on: macos-14 # Apple Silicon (arm64): prepared for, not yet tested end to end
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Studio tests
+        run: npm test
+
+      - name: Set up uv (versions pinned by uv.lock)
+        uses: astral-sh/setup-uv@v6
+
+      - name: Pytest
+        run: uv run --locked --python 3.11 --extra dev pytest
