@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
-from studio_api.models import Plan, Shot, storyboard_hash
+from studio_api.models import Plan, Shot, storyboard_hash, to_json
 from studio_api.plan import migrate_plan, plan_problems
 
 
@@ -97,15 +97,15 @@ def _layer(shot: dict[str, Any], i: int) -> dict[str, Any]:
 
 def _apply(shots: list[dict[str, Any]], op: Op) -> None:
     if isinstance(op, Insert):
-        try:
-            Shot.model_validate(op.shot, strict=True)  # later ops in the list rely on its id and layers
+        try:  # later ops in the list rely on its id and layers
+            new = to_json(Shot.model_validate(op.shot, strict=True))  # file form: camelCase, only keys given
         except ValidationError as e:
             raise PlanOpError(f"insert: not a valid shot: {e}") from e
-        if any(s["id"] == op.shot.get("id") for s in shots):
-            raise PlanOpError(f'shot id "{op.shot.get("id")}" is taken')
+        if any(s["id"] == new["id"] for s in shots):
+            raise PlanOpError(f'shot id "{new["id"]}" is taken')
         if not 0 <= op.at <= len(shots):
             raise PlanOpError(f"insert at {op.at}: must be 0-{len(shots)}")
-        shots.insert(op.at, dict(op.shot))
+        shots.insert(op.at, new)
         return
     i = _find(shots, op.shot)
     if isinstance(op, Set):

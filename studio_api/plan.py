@@ -89,7 +89,7 @@ def plan_problems(plan: Plan, length: bool = True) -> list[str]:
     target = float(plan.story.target_sec)
     if not 0 < target < math.inf:  # story.targetSec is shared with storyboards, so it is checked here
         problems.append(f"story.targetSec must be above 0 and finite (got {plan.story.target_sec})")
-    elif not plan.shots:
+    if not plan.shots:  # its own check: reported whatever targetSec is
         problems.append("no shots")
     elif length and not problems and not 0.85 * target - EPS <= total <= 1.15 * target + EPS:
         problems.append(f"total {total:.1f} s is outside 85-115% of {plan.story.target_sec} s")

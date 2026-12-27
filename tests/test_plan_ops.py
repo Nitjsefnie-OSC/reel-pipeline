@@ -91,6 +91,21 @@ def test_a_loosely_typed_input_is_reported_as_the_plans_fault() -> None:
         run(p, {"op": "set", "shot": "s1", "field": "say", "value": "x"})
 
 
+def test_an_inserted_shot_is_stored_in_file_form() -> None:
+    out = run(
+        base(),
+        {"op": "insert", "at": 0, "shot": {"id": "s9", "layers": [{"block": "legacy.stat"}], "dur_sec": 2}},
+    )
+    assert out["shots"][0] == {"id": "s9", "layers": [{"block": "legacy.stat"}], "durSec": 2}
+
+
+def test_removing_the_last_shot_is_refused_even_with_a_bad_target() -> None:
+    p = base()
+    p["story"]["targetSec"] = 0
+    with pytest.raises(PlanOpError, match="no shots"):
+        run(p, {"op": "remove", "shot": "s1"}, {"op": "remove", "shot": "s2"}, {"op": "remove", "shot": "s3"})
+
+
 def test_the_input_plan_is_never_changed() -> None:
     p = base()
     before = copy.deepcopy(p)
