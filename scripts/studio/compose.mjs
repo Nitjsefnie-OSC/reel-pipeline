@@ -201,6 +201,11 @@ export const NOT_ON_SCREEN = new Set([
   "stores",
   "motion",
   "parts",
+  "axis",
+  "clip",
+  "fps",
+  "first",
+  "last",
 ]);
 
 const SHARED_RUN_WORDS = 4;
@@ -1110,6 +1115,11 @@ export function assemble(project, sb, brandName, examples) {
         scene,
         modelFields(project.models, sb.scenes[map[j]].model),
       );
+    }
+    if (scene.type === "product-assemble") {
+      delete scene.src; // only the project's own model, never the example's
+      const { src } = modelFields(project.models, sb.scenes[map[j]].model);
+      if (src) scene.src = src;
     }
     if (scene.type !== "phone-screen") return;
     const item = footage.find(

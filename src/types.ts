@@ -713,6 +713,24 @@ export type Object3DSceneData = SceneTimingFields & {
   parts?: string[];
 };
 
+/** A project .glb whose parts land, line up and close into the product (pipeline/blender/parts_assemble.py). */
+export type ProductAssembleSceneData = SceneTimingFields & {
+  type: "product-assemble";
+  /** A .glb under public/ (the studio takes it from the project's models). */
+  src: string;
+  /** Up to two short lines printed into the render. */
+  words?: string[];
+  /** Which way the parts come apart: "y" towards the viewer, "x" sideways, "z" up. Default "y". */
+  axis?: "x" | "y" | "z";
+  /** Set at build time: folder under public/ with the rendered 0000.png… frames. */
+  clip?: string;
+  fps?: number;
+  first?: number;
+  last?: number;
+  /** Set by the storyboard preview: the clip is rendered at build time, so show a note. */
+  previewNote?: boolean;
+};
+
 export type InteractiveGridWidgets = {
   appName?: string;
   sliderLabel?: string;
@@ -789,7 +807,8 @@ export type ResolvedScene =
   | TileLineSceneData
   | ClipSceneData
   | PhoneScreenSceneData
-  | Object3DSceneData;
+  | Object3DSceneData
+  | ProductAssembleSceneData;
 
 export type ResolvedVideoScript = {
   title?: string;

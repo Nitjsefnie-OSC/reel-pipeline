@@ -93,6 +93,7 @@ const SCENE_TYPES = new Set([
   "clip",
   "phone-screen",
   "object-3d",
+  "product-assemble",
 ]);
 
 /** A local media path (not a URL) must exist under public/. */
@@ -989,6 +990,51 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (object-3d) 'parts' must be a list of the model's part names.`,
           );
+        break;
+      case "product-assemble":
+        if (typeof scene.src !== "string" || !/\.glb$/i.test(scene.src))
+          errors.push(
+            `${label} (product-assemble) 'src' must be a .glb model under public/.`,
+          );
+        else if (missingPublic(scene.src))
+          errors.push(
+            `${label} (product-assemble) 'src' public/${scene.src} does not exist.`,
+          );
+        if (
+          scene.words !== undefined &&
+          (!Array.isArray(scene.words) ||
+            scene.words.length > 2 ||
+            scene.words.some(
+              (w) =>
+                typeof w !== "string" ||
+                !w.trim() ||
+                w.trim().split(/\s+/).length > 6,
+            ))
+        )
+          errors.push(
+            `${label} (product-assemble) 'words' must be up to 2 lines of at most 6 words.`,
+          );
+        if (scene.axis !== undefined && !["x", "y", "z"].includes(scene.axis))
+          errors.push(`${label} (product-assemble) 'axis' must be x, y or z.`);
+        if (
+          scene.clip !== undefined &&
+          (typeof scene.clip !== "string" || !scene.clip.trim())
+        )
+          errors.push(
+            `${label} (product-assemble) 'clip' must be a folder under public/build/blender/.`,
+          );
+        for (const k of ["fps", "first", "last"])
+          if (
+            scene[k] !== undefined &&
+            !(
+              typeof scene[k] === "number" &&
+              Number.isFinite(scene[k]) &&
+              scene[k] >= 0
+            )
+          )
+            errors.push(
+              `${label} (product-assemble) '${k}' must be a number (set at build time).`,
+            );
         break;
       default:
         break;
