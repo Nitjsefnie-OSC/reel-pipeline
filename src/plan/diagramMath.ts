@@ -1,6 +1,6 @@
 /** The diagram blocks' pure parts (param checks, layout, reveal timing), free of Remotion so `node --test` runs them. */
 
-/** The strings of a list param, at most `max` (blocks.json names each block's cap), or the fallback when it has none. */
+/** The strings of a list param, at most `max` (each block's own cap, e.g. 5 steps), or the fallback when it has none. */
 export function strings(
   v: unknown,
   fallback: readonly string[],
@@ -25,8 +25,8 @@ export function diagramArea(width: number, height: number) {
     left: width * 0.1,
     right: width * 0.9,
     top: height * (portrait ? 0.15 : 0.12),
-    bottom: height * (portrait ? 0.6 : 0.7),
-    label: Math.max(height * 0.04, width * 0.036),
+    bottom: height * 0.6, // the caption is centred at 70% in every aspect
+    label: Math.max(height * 0.04, width * 0.03),
     portrait,
   };
 }

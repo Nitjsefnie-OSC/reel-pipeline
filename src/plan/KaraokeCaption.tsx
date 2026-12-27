@@ -18,7 +18,7 @@ import type { ShotWord } from "./types";
 
 export type KaraokeParams = {
   font: string; // "" = the script's font (Inter, Noto Nastaliq Urdu, Noto Naskh Arabic)
-  size: number; // px at a 1080 px wide frame
+  size: number; // px when the frame's short side is 1080 px
   color: string;
   highlight: string; // the word being spoken
   box: boolean;
@@ -70,7 +70,7 @@ export const KaraokeCaption: React.FC<{
   );
   const maxWidth = width * (1 - 2 * SIDE) - (p.box ? width * 0.06 : 0);
   // One size for the whole shot: the widest line fits, so captions never jump in size between pages.
-  const wanted = (Math.max(8, p.size) * width) / 1080;
+  const wanted = (Math.max(8, p.size) * Math.min(width, height)) / 1080;
   const widest = Math.max(
     1,
     ...pages.flatMap((pg) =>

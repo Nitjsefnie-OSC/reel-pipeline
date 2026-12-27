@@ -32,6 +32,15 @@ test("the drawing area stays in the safe zone, above the caption, text at least 
   assert.ok(a.left >= 80 && a.right <= 1000);
   assert.ok(a.label >= 1920 * 0.04);
   assert.equal(diagramArea(1920, 1080).portrait, false);
+  for (const [w, h] of [
+    [1920, 1080],
+    [1080, 1080],
+    [1080, 1350],
+  ])
+    assert.ok(
+      diagramArea(w, h).bottom <= h * 0.62,
+      `${w}x${h} clear of the caption`,
+    );
 });
 
 test("one-line labels shrink to fit down to 75%; box gaps shrink for many steps", () => {
