@@ -13,7 +13,7 @@ import { REEL_FPS } from "../theme";
 import { KineticLine, ThemeProvider } from "../kit/motion";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
-import { legacyBlockIds, lookupBlock, sameIds } from "./registry";
+import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect } from "./types";
 
 /** What every block gets: its layer's params and asset, the shot's voice line, and the shot's size. */
@@ -84,12 +84,12 @@ const LegacyBlock =
     );
   };
 
-/** A layer's params over the block's defaults in blocks.json. */
+/** A layer's params over the block's defaults in blocks.json, wrong types dropped. */
 const paramsOf = <T,>(id: string, params: Record<string, unknown>): T =>
-  ({
-    ...shared.blocks.find((b) => b.id === id)?.params,
-    ...params,
-  }) as T;
+  withDefaults(
+    shared.blocks.find((b) => b.id === id)?.params ?? {},
+    params,
+  ) as T;
 
 const SolidBg: React.FC<BlockProps> = ({ params }) => {
   const { color } = paramsOf<{ color: string }>("bg.solid", params);
@@ -110,11 +110,19 @@ const GradientBg: React.FC<BlockProps> = ({ params }) => {
   );
 };
 
+const SIZES = ["hero", "display", "title", "body"] as const;
+/** A KineticLine size: a preset name or px at the reference canvas; anything else is "display". */
+const sizeOf = (v: unknown): (typeof SIZES)[number] | number =>
+  (typeof v === "number" && Number.isFinite(v) && v > 0) ||
+  SIZES.includes(v as never)
+    ? (v as (typeof SIZES)[number] | number)
+    : "display";
+
 /** Words land one at a time (KineticLine); *asterisk* words get the serif accent in the same colour. */
 const KineticType: React.FC<BlockProps> = ({ params, width }) => {
   const p = paramsOf<{
     text: string;
-    size: "hero" | "display" | "title" | "body" | number;
+    size: string;
     color: string;
     shadow: boolean; // keeps light text readable over a photo
   }>("type.kinetic", params);
@@ -123,7 +131,7 @@ const KineticType: React.FC<BlockProps> = ({ params, width }) => {
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
         <KineticLine
           text={p.text}
-          size={p.size}
+          size={sizeOf(params.size)}
           color={p.color}
           maxWidth={width * 0.84}
           style={

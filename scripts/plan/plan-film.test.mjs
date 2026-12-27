@@ -7,6 +7,7 @@ import {
   legacyBlockIds,
   lookupBlock,
   sameIds,
+  withDefaults,
 } from "../../src/plan/registry.ts";
 
 const shot = (id, dur) => ({ id, layers: [], ...dur });
@@ -138,4 +139,17 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
   assert.doesNotThrow(() => sameIds(ids, [...ids].reverse()));
   assert.throws(() => sameIds(ids, ids.slice(1)), /bg\.solid/);
   assert.throws(() => sameIds(ids, [...ids, "fx.extra"]), /fx\.extra/);
+});
+
+test("params: a value of the wrong type falls back to the block's default", () => {
+  const defaults = { text: "", push: 0.08, shadow: false };
+  assert.deepEqual(
+    withDefaults(defaults, { text: 5, push: "0.1", shadow: true, extra: 1 }),
+    { text: "", push: 0.08, shadow: true },
+  );
+  assert.deepEqual(withDefaults(defaults, { text: "Hi", push: null }), {
+    text: "Hi",
+    push: 0.08,
+    shadow: false,
+  });
 });

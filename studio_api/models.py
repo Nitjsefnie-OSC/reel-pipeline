@@ -121,7 +121,7 @@ class PlanMusic(_File):
 class Layer(_File):
     block: str  # a block id from the registry, e.g. "type.kinetic" or "legacy.end-card"
     params: dict[str, JsonValue] = {}
-    asset: str = ""  # an asset id when the block shows one (footage, photo, model)
+    asset: str = ""  # what the block shows (footage, photo, model): for now a path under public/
 
 
 class Word(_File):

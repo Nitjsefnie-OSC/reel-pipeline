@@ -14,7 +14,10 @@ SHARED = Path(__file__).parents[1] / "src" / "plan" / "blocks.json"  # also read
 
 
 _SCENES = json.loads(CATALOG.read_text("utf8"))["scenes"]
-NEW_BLOCKS: tuple[str, ...] = tuple(b["id"] for b in json.loads(SHARED.read_text("utf8"))["blocks"])
+_NEW = json.loads(SHARED.read_text("utf8"))["blocks"]
+NEW_BLOCKS: tuple[str, ...] = tuple(b["id"] for b in _NEW)
+# blocks that show a layer's asset (media.image): plan_problems wants one
+NEEDS_ASSET: frozenset[str] = frozenset(b["id"] for b in _NEW if "asset" in b)
 BLOCKS: frozenset[str] = frozenset({f"legacy.{s['id']}" for s in _SCENES} | {"legacy.new"} | set(NEW_BLOCKS))
 SCENE_MIN_SEC = 3.0  # as scripts/studio/copy.mjs: a scene's shortest render when the catalog gives none
 MIN_SEC: dict[str, float] = {s["id"]: s["minSec"] for s in _SCENES if "minSec" in s}

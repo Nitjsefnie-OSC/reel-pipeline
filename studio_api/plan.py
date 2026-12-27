@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from studio_api.blocks import BLOCKS
+from studio_api.blocks import BLOCKS, NEEDS_ASSET
 from studio_api.models import Plan, to_json
 from studio_api.sequences import known
 
@@ -92,6 +92,11 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
         ]
         if s.sequence and not known(s.sequence):
             problems.append((s.id, "unknown-sequence", f'{s.id}: unknown sequence "{s.sequence}"'))
+        problems += [
+            (s.id, "no-asset", f'{s.id}: block "{x.block}" needs an asset')
+            for x in s.layers
+            if x.block in NEEDS_ASSET and not x.asset
+        ]
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append((s.id, "length", f"{s.id}: give exactly one of durSec or durBeats"))
             continue
