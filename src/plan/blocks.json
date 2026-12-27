@@ -1,0 +1,24 @@
+{
+  "_about": "The plan blocks beyond legacy.<scene>: read by src/plan/blocks.tsx (components) and studio_api/blocks.py (BLOCKS). params: what a layer may set, with its default.",
+  "blocks": [
+    { "id": "bg.solid", "params": { "color": "#FFFFFF" } },
+    {
+      "id": "bg.gradient",
+      "params": { "from": "#FFFFFF", "to": "#D9D9DE", "angle": 180 }
+    },
+    {
+      "id": "type.kinetic",
+      "params": {
+        "text": "",
+        "size": "display",
+        "color": "#1C1C1E",
+        "shadow": false
+      }
+    },
+    {
+      "id": "media.image",
+      "params": { "push": 0.08 },
+      "asset": "a path under public/, e.g. library/backgrounds/coastal-road.jpg"
+    }
+  ]
+}

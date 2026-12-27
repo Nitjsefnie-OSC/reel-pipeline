@@ -1,11 +1,19 @@
 import React from "react";
-import { AbsoluteFill } from "remotion";
+import {
+  AbsoluteFill,
+  Img,
+  interpolate,
+  staticFile,
+  useCurrentFrame,
+} from "remotion";
 import catalog from "../../scripts/studio/scene-catalog.json";
 import { BRANDING } from "../branding";
 import { ReelComposition } from "../Composition";
 import { REEL_FPS } from "../theme";
+import { KineticLine, ThemeProvider } from "../kit/motion";
 import type { ResolvedScene } from "../types";
-import { legacyBlockIds, lookupBlock } from "./registry";
+import shared from "./blocks.json";
+import { legacyBlockIds, lookupBlock, sameIds } from "./registry";
 import type { PlanAspect } from "./types";
 
 /** What every block gets: its layer's params and asset, the shot's voice line, and the shot's size. */
@@ -76,13 +84,104 @@ const LegacyBlock =
     );
   };
 
-export const BLOCKS: Readonly<Record<string, React.FC<BlockProps>>> =
-  Object.fromEntries(
+/** A layer's params over the block's defaults in blocks.json. */
+const paramsOf = <T,>(id: string, params: Record<string, unknown>): T =>
+  ({
+    ...shared.blocks.find((b) => b.id === id)?.params,
+    ...params,
+  }) as T;
+
+const SolidBg: React.FC<BlockProps> = ({ params }) => {
+  const { color } = paramsOf<{ color: string }>("bg.solid", params);
+  return <AbsoluteFill style={{ backgroundColor: color }} />;
+};
+
+const GradientBg: React.FC<BlockProps> = ({ params }) => {
+  const p = paramsOf<{ from: string; to: string; angle: number }>(
+    "bg.gradient",
+    params,
+  );
+  return (
+    <AbsoluteFill
+      style={{
+        background: `linear-gradient(${p.angle}deg, ${p.from}, ${p.to})`,
+      }}
+    />
+  );
+};
+
+/** Words land one at a time (KineticLine); *asterisk* words get the serif accent in the same colour. */
+const KineticType: React.FC<BlockProps> = ({ params, width }) => {
+  const p = paramsOf<{
+    text: string;
+    size: "hero" | "display" | "title" | "body" | number;
+    color: string;
+    shadow: boolean; // keeps light text readable over a photo
+  }>("type.kinetic", params);
+  return (
+    <ThemeProvider theme={{ ink: p.color, accent: p.color }}>
+      <AbsoluteFill style={{ alignItems: "center", justifyContent: "center" }}>
+        <KineticLine
+          text={p.text}
+          size={p.size}
+          color={p.color}
+          maxWidth={width * 0.84}
+          style={
+            p.shadow ? { textShadow: "0 2px 18px rgba(0,0,0,0.55)" } : undefined
+          }
+        />
+      </AbsoluteFill>
+    </ThemeProvider>
+  );
+};
+
+/** The layer's asset (a path under public/), cover-fit, pushing in slowly over the shot. */
+const MediaImage: React.FC<BlockProps> = ({
+  params,
+  asset,
+  durationInFrames,
+}) => {
+  const frame = useCurrentFrame();
+  const { push } = paramsOf<{ push: number }>("media.image", params);
+  if (!asset) return null;
+  const scale = interpolate(frame, [0, durationInFrames], [1, 1 + push], {
+    extrapolateRight: "clamp",
+  });
+  return (
+    <AbsoluteFill style={{ overflow: "hidden" }}>
+      <Img
+        src={/^https?:/.test(asset) ? asset : staticFile(asset)}
+        style={{
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+          transform: `scale(${scale})`,
+        }}
+      />
+    </AbsoluteFill>
+  );
+};
+
+const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
+  "bg.solid": SolidBg,
+  "bg.gradient": GradientBg,
+  "type.kinetic": KineticType,
+  "media.image": MediaImage,
+};
+sameIds(
+  shared.blocks.map((b) => b.id),
+  Object.keys(NEW_BLOCKS),
+);
+
+export const BLOCKS: Readonly<Record<string, React.FC<BlockProps>>> = {
+  ...Object.fromEntries(
     legacyBlockIds(catalog).map((id) => [
       id,
       LegacyBlock(id.slice("legacy.".length)),
     ]),
-  );
+  ),
+  ...NEW_BLOCKS,
+};
 
 /** A block that can't be drawn: a visible marker with the reason, never a crash. */
 const Placeholder: React.FC<{ readonly text: string }> = ({ text }) => {

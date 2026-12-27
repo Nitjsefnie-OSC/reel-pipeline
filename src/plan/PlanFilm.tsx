@@ -84,20 +84,32 @@ export const DEFAULT_PLAN: Plan = {
       durSec: 3,
       say: "Fast, simple and safe.",
       layers: [
+        { block: "bg.gradient" },
+        { block: "type.kinetic", params: { text: "Fast, simple and *safe*." } },
+      ],
+    },
+    {
+      id: "2",
+      durSec: 3,
+      say: "Work from anywhere.",
+      layers: [
+        { block: "bg.solid", params: { color: "#1C1C1E" } },
         {
-          block: "legacy.word-swap",
+          block: "media.image",
+          asset: "library/backgrounds/coastal-road.jpg",
+        },
+        {
+          block: "type.kinetic",
           params: {
-            screen: {
-              lead: "Fast, simple and",
-              words: ["Fast", "Simple", "Safe"],
-              tone: "mist",
-            },
+            text: "Work from anywhere.",
+            color: "#FFFFFF",
+            shadow: true,
           },
         },
       ],
     },
     {
-      id: "2",
+      id: "3",
       durSec: 3,
       say: "Acme. Work that never waits.",
       layers: [

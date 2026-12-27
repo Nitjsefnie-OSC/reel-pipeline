@@ -188,6 +188,15 @@ def test_every_catalog_scene_is_a_legacy_block() -> None:
     assert {f"legacy.{s['id']}" for s in catalog["scenes"]} | {"legacy.new"} <= set(BLOCKS)
 
 
+def test_the_new_blocks_come_from_the_shared_list() -> None:
+    from studio_api.blocks import BLOCKS, NEW_BLOCKS
+
+    shared = json.loads((Path(__file__).parents[1] / "src/plan/blocks.json").read_text("utf8"))
+    assert tuple(b["id"] for b in shared["blocks"]) == NEW_BLOCKS
+    assert {"bg.solid", "bg.gradient", "type.kinetic", "media.image"} <= set(NEW_BLOCKS) <= BLOCKS
+    assert not any(b.startswith("legacy.") for b in NEW_BLOCKS)
+
+
 def test_unknown_blocks_are_reported() -> None:
     p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "legacy.nope"}])]))
     assert plan_problems(p) == ['s1: unknown block "legacy.nope"']

@@ -10,3 +10,13 @@ export const lookupBlock = <C>(
   registry: Readonly<Record<string, C>>,
   id: string,
 ): C | null => (Object.hasOwn(registry, id) ? registry[id] : null);
+
+/** Throws when the components and the shared list (src/plan/blocks.json) name different blocks. */
+export function sameIds(listed: readonly string[], built: readonly string[]) {
+  const missing = listed.filter((id) => !built.includes(id));
+  const extra = built.filter((id) => !listed.includes(id));
+  if (missing.length || extra.length)
+    throw new Error(
+      `src/plan/blocks.json and blocks.tsx differ: no component for [${missing.join(", ")}], not listed [${extra.join(", ")}]`,
+    );
+}
