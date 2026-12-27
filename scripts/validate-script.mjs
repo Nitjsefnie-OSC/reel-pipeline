@@ -1018,10 +1018,12 @@ function validateScriptFile(filePath) {
           errors.push(`${label} (product-assemble) 'axis' must be x, y or z.`);
         if (
           scene.clip !== undefined &&
-          (typeof scene.clip !== "string" || !scene.clip.trim())
+          (typeof scene.clip !== "string" ||
+            !/^build\/blender\/[\w-]+$/.test(scene.clip) ||
+            missingPublic(scene.clip))
         )
           errors.push(
-            `${label} (product-assemble) 'clip' must be a folder under public/build/blender/.`,
+            `${label} (product-assemble) 'clip' must be an existing folder under public/build/blender/ (set at build time).`,
           );
         if (
           scene.fps !== undefined &&

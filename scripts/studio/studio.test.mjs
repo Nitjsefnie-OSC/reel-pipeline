@@ -2625,12 +2625,21 @@ test("the validator accepts a product-assemble scene and rejects bad fields", ()
     src: "library/models/padlock.glb",
     words: ["Every part in place.", "Built to last."],
     axis: "x",
-    clip: "build/blender/0123456789abcdef",
+    clip: `build/blender/_test-${process.pid}`,
     fps: 30,
     first: 0,
     last: 119,
   };
-  assert.deepEqual(check(ok).errors, []);
+  const clipDir = path.join(import.meta.dirname, "..", "..", "public", ok.clip);
+  assert.match(check(ok).errors.join("\n"), /'clip' must be an existing/);
+  for (const clip of ["https://x/y", "build/blender/../../secret"])
+    assert.match(check({ ...ok, clip }).errors.join("\n"), /'clip'/);
+  fs.mkdirSync(clipDir, { recursive: true });
+  try {
+    assert.deepEqual(check(ok).errors, []);
+  } finally {
+    fs.rmSync(clipDir, { recursive: true, force: true });
+  }
   const bad = check({
     ...ok,
     src: "library/models/none.glb",
