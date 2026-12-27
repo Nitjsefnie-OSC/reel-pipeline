@@ -19,6 +19,7 @@ import {
 import { EMBED_MODEL, MODEL } from "./config.mjs";
 import { extractJson } from "./json.mjs";
 import { copyEditPass } from "./copyedit.mjs";
+import { hasImageGenerator } from "./doctor.mjs";
 import { formatText, styleBrief, styleText } from "./style.mjs";
 import { projectFormat } from "./formats.mjs";
 import {
@@ -314,9 +315,17 @@ export async function draft(
     look = "",
     drafts = 1,
     log = (m) => process.stderr.write(`${m}\n`),
+    imageGenerator = hasImageGenerator,
   } = {},
 ) {
   const project = loadProject(slug);
+  // Without an image generator, new scenes can't be built: stay with the catalog so Approve never leads to a failed build.
+  if (!catalogOnly && !imageGenerator()) {
+    catalogOnly = true;
+    log(
+      "[draft] no image generator (ComfyUI) found: using the scene catalog and the library. Install ComfyUI (npm run setup) for new images.",
+    );
+  }
   // The look sticks to the project, so revisions from the review page keep using it.
   if (look && project.look !== look)
     writeJSON(path.join(projectDir(slug), "project.json"), {

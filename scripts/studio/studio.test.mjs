@@ -3346,3 +3346,35 @@ test("doctor counts the render browser only when the download finished", async (
   assert.equal(renderBrowserReady(dir), true);
   assert.equal(renderBrowserReady(path.join(dir, "missing")), false);
 });
+
+test("a scene that needs FLUX or LTX is spotted, so Approve can lock without an image generator", async () => {
+  const { needsGeneratedImage } = await import("./compose.mjs");
+  assert.equal(
+    needsGeneratedImage({
+      type: "object-line",
+      objectAiImage: { prompt: "a box" },
+    }),
+    true,
+  );
+  assert.equal(
+    needsGeneratedImage({
+      type: "clip",
+      clip: { aiVideo: { prompt: "waves" } },
+    }),
+    true,
+  );
+  assert.equal(
+    needsGeneratedImage({
+      type: "object-line",
+      objectImage: "library/objects/box.png",
+    }),
+    false,
+  );
+  assert.equal(
+    needsGeneratedImage({
+      type: "end-card",
+      say: "aiImage is just a word here",
+    }),
+    false,
+  );
+});

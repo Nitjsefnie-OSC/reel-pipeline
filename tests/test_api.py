@@ -81,3 +81,15 @@ def test_reads_refuse_a_foreign_host(api: tuple[TestClient, Service]) -> None:
     http, _ = api
     assert http.get(f"/api/projects/{P}", headers={"Host": "evil.example:4318"}).status_code == 400
     assert http.get(f"/api/projects/{P}").status_code != 400
+
+
+def test_approve_stays_locked_when_a_scene_needs_images_and_none_can_be_made(
+    api: tuple[TestClient, Service], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Issue #226: without an image generator, Approve says why instead of the build failing later."""
+    monkeypatch.setenv("STUDIO_IMAGES", "0")
+    client, service = api
+    client.post(f"/api/projects/{P}/request-approval")
+    r = client.post(f"/api/projects/{P}/approve", json={"hash": current_hash(service)}, headers=PAGE)
+    assert r.status_code == 409, r.text
+    assert "no image generator" in r.text

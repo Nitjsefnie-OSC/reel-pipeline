@@ -133,6 +133,12 @@ export function findComfy() {
   return { dir, candidates, found: fs.existsSync(path.join(dir, "main.py")) };
 }
 
+/** Can this machine generate images? STUDIO_IMAGES=0/1 decides; otherwise whether ComfyUI is installed. */
+export const hasImageGenerator = () =>
+  process.env.STUDIO_IMAGES
+    ? process.env.STUDIO_IMAGES === "1"
+    : findComfy().found;
+
 export async function doctor({ model = MODEL, log = console.log } = {}) {
   const rows = [];
   const add = (level, name, ok, detail, fix = "") =>

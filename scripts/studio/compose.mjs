@@ -20,6 +20,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { findObject } from "./library.mjs";
+import { hasImageGenerator } from "./doctor.mjs";
 import { CATALOG, hasNumber, numbersAsDigits } from "./storyboard.mjs";
 import { projectFormat, voiceProfile } from "./formats.mjs";
 import {
@@ -1345,10 +1346,19 @@ export function polish(
  * Can this storyboard become a valid video.json? Returns problems per scene (same order as sb.scenes).
  * Used by the review page (locks Approve) and by the script step (belt and braces).
  */
+/** Does this composed scene ask for an image or clip to be generated (FLUX / LTX through ComfyUI)? */
+// shortcut: a generated file already in the asset cache still counts; fine until people build without ComfyUI after generating with it.
+export const needsGeneratedImage = (scene) =>
+  /"(aiImage|aiVideo|objectAiImage)"\s*:\s*\{/.test(JSON.stringify(scene));
+
 export function checkRenderable(
   slug,
   sb,
-  { sources = loadSources(slug), examples = sceneExamples() } = {},
+  {
+    sources = loadSources(slug),
+    examples = sceneExamples(),
+    imageGenerator = hasImageGenerator(),
+  } = {},
 ) {
   const project = loadProject(slug);
   const dir = projectDir(slug);
@@ -1389,6 +1399,10 @@ export function checkRenderable(
             e.replace(/^scenes\[\d+\]\s*(\([^)]*\))?:?\s*/, "") || e,
           );
       perScene[i].push(...endCardProblems(scene, script));
+      if (!imageGenerator && needsGeneratedImage(scene))
+        perScene[i].push(
+          "needs a generated image, and no image generator (ComfyUI) is installed: pick another scene, use a library object, or install ComfyUI",
+        );
       perScene[i].push(
         ...factProblems(
           scene,

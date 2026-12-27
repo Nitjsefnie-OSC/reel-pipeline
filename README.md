@@ -274,9 +274,10 @@ your card.
 - **Your own example scripts.** Compose reads only the shared `examples/*.json` by default, so every clone gets the
   same scene defaults. Set `STUDIO_LOCAL_EXAMPLES=1` to read your `examples/*.local.json` (and a `*-gold.json`) first;
   `generated-*.json` from `new-video.mjs` stays out of both.
-- **Skipping images.** Leave out `--look metaphor` and add `--catalog-only` to `start`. If the storyboard still asks for
-  a new object, `build` stops because it needs ComfyUI: swap that scene, or use an object from the
-  [library](#reusable-library). `doctor` notes ComfyUI as missing but still reports ready.
+- **No image generator (no ComfyUI, or no graphics card).** The studio notices and drafts from the scene catalog
+  and the [library](#reusable-library) only. If a scene still needs a generated image, Approve stays locked and says
+  so: pick another scene or a library object. `STUDIO_IMAGES=0` forces this mode on a machine that has ComfyUI;
+  `doctor` notes ComfyUI as missing but still reports ready.
 - **Macs share one memory** between the processor and the graphics, so "16 GB" covers both, plus macOS itself.
   Ollama uses the M chip's graphics; Kokoro runs on the processor.
 - **Linux:** go by your graphics card in the table and use the Linux commands above. Ollama and ComfyUI both support it.
