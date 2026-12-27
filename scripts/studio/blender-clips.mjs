@@ -231,6 +231,21 @@ function clearOrphanFrames(dir) {
   }
 }
 
+function dropChangedFrames(dir, manifestPath) {
+  // kit3d.py keeps frames that exist, so a frame unlike its manifest entry must go before a re-render
+  let recorded = {};
+  try {
+    recorded = JSON.parse(fs.readFileSync(manifestPath, "utf8")).frames ?? {};
+  } catch {
+    return; // no manifest: an interrupted first run, kit3d.py resumes it
+  }
+  for (const [name, size] of Object.entries(recorded)) {
+    const file = path.join(dir, name);
+    if (fs.existsSync(file) && fs.statSync(file).size !== size)
+      fs.rmSync(file, { force: true });
+  }
+}
+
 const clipFields = (plan) => ({
   clip: plan.clip,
   fps: plan.frames.fps,
@@ -277,6 +292,7 @@ export function ensureBlenderClip(
 
   if (!fs.existsSync(path.join(plan.dir, "shot.json")))
     clearOrphanFrames(plan.dir);
+  dropChangedFrames(plan.dir, plan.manifestPath);
 
   const script = path.join(root, "pipeline", "blender", "parts_assemble.py");
   const shot = parseShot([

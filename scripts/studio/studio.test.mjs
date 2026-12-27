@@ -4010,7 +4010,10 @@ test("product-assemble clips render once through Blender, reuse the cache and ex
       aspect: "9:16",
       blender: "C:/fake/blender.exe",
       log: () => {},
-      spawn,
+      spawn: (program, args) => {
+        assert.ok(!fs.existsSync(path.join(plan.dir, "0003.png")));
+        return spawn(program, args);
+      },
     });
     assert.equal(resumed.clip, plan.clip);
     assert.equal(calls.length, 2);
