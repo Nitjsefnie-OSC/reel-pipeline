@@ -3706,6 +3706,10 @@ test("product-assemble clips use the canvas size, frame range and cache key of t
       () => planBlenderClip({ ...scene, words: [1] }, { root }),
       /up to 2 lines/,
     );
+    assert.throws(
+      () => planBlenderClip({ ...scene, axis: "Y" }, { root }),
+      /x, y or z/,
+    );
     const changed = [
       planBlenderClip(
         { ...scene, words: ["Snap. Click.", "Done."] },

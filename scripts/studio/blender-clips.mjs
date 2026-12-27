@@ -75,12 +75,20 @@ function clipWords(words) {
   return words;
 }
 
+function clipAxis(axis = "y") {
+  if (!["x", "y", "z"].includes(axis))
+    throw new Error(
+      `product-assemble 'axis' must be x, y or z, got ${JSON.stringify(axis)}.`,
+    );
+  return axis;
+}
+
 const clipProps = (scene, frames) => ({
   model: "model.glb",
   words: clipWords(scene.words),
   background: BACKGROUND,
   ink: INK,
-  axis: scene.axis || "y",
+  axis: clipAxis(scene.axis),
   seconds: frames.seconds,
 });
 
