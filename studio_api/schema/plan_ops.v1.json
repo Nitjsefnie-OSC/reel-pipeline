@@ -1,0 +1,234 @@
+{
+  "$defs": {
+    "Insert": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "insert",
+          "title": "Op",
+          "type": "string"
+        },
+        "at": {
+          "title": "At",
+          "type": "integer"
+        },
+        "shot": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Shot",
+          "type": "object"
+        }
+      },
+      "required": [
+        "op",
+        "at",
+        "shot"
+      ],
+      "title": "Insert",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Move": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "move",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        },
+        "to": {
+          "title": "To",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "op",
+        "shot",
+        "to"
+      ],
+      "title": "Move",
+      "type": "object"
+    },
+    "Remove": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "remove",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "shot"
+      ],
+      "title": "Remove",
+      "type": "object"
+    },
+    "Set": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "set",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        },
+        "field": {
+          "enum": [
+            "say",
+            "proves",
+            "beat",
+            "durSec",
+            "durBeats"
+          ],
+          "title": "Field",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "op",
+        "shot",
+        "field",
+        "value"
+      ],
+      "title": "Set",
+      "type": "object"
+    },
+    "SetBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "setBlock",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        },
+        "layer": {
+          "title": "Layer",
+          "type": "integer"
+        },
+        "block": {
+          "title": "Block",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "shot",
+        "layer",
+        "block"
+      ],
+      "title": "SetBlock",
+      "type": "object"
+    },
+    "SetParam": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "setParam",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        },
+        "layer": {
+          "title": "Layer",
+          "type": "integer"
+        },
+        "key": {
+          "title": "Key",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/JsonValue"
+        }
+      },
+      "required": [
+        "op",
+        "shot",
+        "layer",
+        "key",
+        "value"
+      ],
+      "title": "SetParam",
+      "type": "object"
+    },
+    "SwapAsset": {
+      "additionalProperties": false,
+      "properties": {
+        "op": {
+          "const": "swapAsset",
+          "title": "Op",
+          "type": "string"
+        },
+        "shot": {
+          "title": "Shot",
+          "type": "string"
+        },
+        "layer": {
+          "title": "Layer",
+          "type": "integer"
+        },
+        "asset": {
+          "title": "Asset",
+          "type": "string"
+        }
+      },
+      "required": [
+        "op",
+        "shot",
+        "layer",
+        "asset"
+      ],
+      "title": "SwapAsset",
+      "type": "object"
+    }
+  },
+  "items": {
+    "oneOf": [
+      {
+        "$ref": "#/$defs/Set"
+      },
+      {
+        "$ref": "#/$defs/SetParam"
+      },
+      {
+        "$ref": "#/$defs/SetBlock"
+      },
+      {
+        "$ref": "#/$defs/SwapAsset"
+      },
+      {
+        "$ref": "#/$defs/Move"
+      },
+      {
+        "$ref": "#/$defs/Insert"
+      },
+      {
+        "$ref": "#/$defs/Remove"
+      }
+    ]
+  },
+  "type": "array"
+}

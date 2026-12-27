@@ -1,4 +1,5 @@
 import copy
+import json
 from typing import Any
 
 import pytest
@@ -190,3 +191,25 @@ def test_a_bad_op_changes_nothing(bad: dict[str, Any]) -> None:
     with pytest.raises(PlanOpError):
         apply_ops(p, [good, bad], plan_hash(p))
     assert p == base()
+
+
+def test_the_published_ops_schema_accepts_every_op_and_refuses_unknown_ones() -> None:
+    import jsonschema
+
+    from studio_api.models import json_schemas
+
+    schema = json_schemas()["plan_ops.v1.json"]
+    text = json.dumps(schema)
+    assert ('"gt"' not in text and '"discriminator"' not in text) or '"oneOf"' in text  # standard keywords
+    ops = [
+        {"op": "set", "shot": "s1", "field": "say", "value": "x"},
+        {"op": "setParam", "shot": "s1", "layer": 0, "key": "k", "value": None},
+        {"op": "setBlock", "shot": "s1", "layer": 0, "block": "legacy.stat"},
+        {"op": "swapAsset", "shot": "s1", "layer": 0, "asset": "a"},
+        {"op": "move", "shot": "s1", "to": 0},
+        {"op": "insert", "at": 0, "shot": shot("s9")},
+        {"op": "remove", "shot": "s1"},
+    ]
+    jsonschema.validate(ops, schema)
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate([{"op": "explode", "shot": "s1"}], schema)

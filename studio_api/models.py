@@ -333,7 +333,20 @@ def sheet_hash(sheet: Sheet, image: bytes) -> str:
 
 
 def json_schemas() -> dict[str, dict[str, Any]]:
-    return {f"{name}.v1.json": m.model_json_schema(by_alias=True) for name, m in SCHEMAS.items()}
+    from studio_api.plan_ops import OPS  # here, not at the top: plan_ops imports this module
+
+    out = {f"{name}.v1.json": m.model_json_schema(by_alias=True) for name, m in SCHEMAS.items()}
+    out["plan_ops.v1.json"] = _plain(
+        OPS.json_schema(by_alias=True)
+    )  # what the local writer sends to edit a plan
+    return out
+
+
+def _plain(schema: Any) -> Any:
+    """Drop OpenAPI's `discriminator`, not a JSON Schema keyword; each op's `const` already tells oneOf apart."""
+    if isinstance(schema, dict):
+        return {k: _plain(v) for k, v in schema.items() if k != "discriminator"}
+    return [_plain(v) for v in schema] if isinstance(schema, list) else schema
 
 
 if (
