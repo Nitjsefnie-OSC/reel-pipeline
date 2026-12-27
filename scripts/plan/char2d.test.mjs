@@ -3,6 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
+  blinking,
   EXPRESSIONS,
   POSES,
   TWEEN_SEC,
@@ -129,4 +130,13 @@ test("blocks.json: the three character blocks, defaults that pass validation unc
   }
   const sil = blocks.find((x) => x.id === "char.silhouette").params;
   assert.ok(!("expression" in sil), "silhouettes have no face");
+});
+
+test("blink: never on frame 0 whatever the seed, 3 frames in every 110", () => {
+  for (let x = -0.5; x <= 1.5; x += 0.01)
+    assert.equal(blinking(0, Math.round(x * 997)), false, `x ${x}`);
+  for (const seed of [0, 7, -70, 1495]) {
+    const shut = [...Array(110).keys()].filter((f) => blinking(f, seed));
+    assert.equal(shut.length, 3, `seed ${seed}`);
+  }
 });

@@ -228,3 +228,7 @@ export const hash01 = (n: number): number => {
   const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return s - Math.floor(s);
 };
+
+/** Eyes shut for 3 frames every 110; the seed puts figures out of step, and frame 0 (poster, thumbnail) is never shut. */
+export const blinking = (frame: number, seed: number): boolean =>
+  (frame + 3 + ((Math.abs(Math.round(seed)) * 37) % 100)) % 110 < 3;

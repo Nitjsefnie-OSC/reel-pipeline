@@ -1,6 +1,7 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import {
+  blinking,
   charParams,
   hash01,
   poseAt,
@@ -249,8 +250,7 @@ export const Figure: React.FC<{
   const open = talking
     ? Math.max(0, Math.sin(t * 15) * 0.6 + Math.sin(t * 6.3 + seed) * 0.4)
     : -1;
-  // offset so frame 0 (poster, thumbnail) has open eyes; the seed keeps figures out of step
-  const blink = (frame + 50 + Math.abs(seed) * 37) % 110 < 3; // % keeps the sign: no negative seeds
+  const blink = blinking(frame, seed);
   return (
     <g>
       {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -11)}
