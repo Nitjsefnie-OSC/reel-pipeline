@@ -1,0 +1,89 @@
+"""plan.json: load (migrating older versions) and check the edit plan.
+
+python -m studio_api.plan check <plan.json>    prints the problems; exits 1 when there are any
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from studio_api.models import Plan
+
+PLAN_VERSION = 1
+MIN_SHOT_SEC = 0.6
+# schemaVersion N -> N+1. A Plan change bumps PLAN_VERSION and adds its step here: saved plans keep loading.
+MIGRATIONS: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
+
+
+class PlanVersionError(ValueError):
+    pass
+
+
+def load_plan(data: dict[str, Any]) -> Plan:
+    version = data.get("schemaVersion", 1)
+    if not isinstance(version, int) or version < 1:
+        raise PlanVersionError(f"schemaVersion must be a whole number from 1 (got {version!r})")
+    if version > PLAN_VERSION:
+        raise PlanVersionError(
+            f"plan.json is schemaVersion {version}, newer than this studio ({PLAN_VERSION}): update it"
+        )
+    while version < PLAN_VERSION:
+        data = {**MIGRATIONS[version](data), "schemaVersion": version + 1}
+        version += 1
+    return Plan.model_validate(data)
+
+
+def shot_seconds(dur_sec: float | None, dur_beats: float | None, bpm: float | None) -> float | None:
+    if dur_sec is not None:
+        return float(dur_sec)
+    if dur_beats is not None and bpm:
+        return float(dur_beats) * 60 / float(bpm)
+    return None
+
+
+def plan_problems(plan: Plan) -> list[str]:
+    """Layout problems that make a plan unrenderable; an empty list means it can render."""
+    problems: list[str] = []
+    bpm = plan.music.bpm if plan.music else None
+    seen: set[str] = set()
+    total = 0.0
+    for s in plan.shots:
+        if s.id in seen:
+            problems.append(f'duplicate shot id "{s.id}"')
+        seen.add(s.id)
+        if not s.layers:
+            problems.append(f"{s.id}: no layers")
+        if (s.dur_sec is None) == (s.dur_beats is None):
+            problems.append(f"{s.id}: give exactly one of durSec or durBeats")
+            continue
+        if s.dur_beats is not None and not bpm:
+            problems.append(f"{s.id}: durBeats needs music.bpm")
+            continue
+        sec = shot_seconds(s.dur_sec, s.dur_beats, bpm) or 0.0
+        if sec < MIN_SHOT_SEC:
+            problems.append(f"{s.id}: {sec:.2f} s is shorter than {MIN_SHOT_SEC} s")
+        total += sec
+    target = float(plan.format.seconds)
+    if not problems and not 0.85 * target <= total <= 1.15 * target:
+        problems.append(f"total {total:.1f} s is outside 85-115% of {plan.format.seconds} s")
+    return problems
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[0] != "check":
+        print(__doc__)
+        return 2
+    plan = load_plan(json.loads(Path(argv[1]).read_text("utf8")))
+    problems = plan_problems(plan)
+    for p in problems:
+        print(p)
+    print(f"{len(plan.shots)} shot(s), {len(problems)} problem(s)")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

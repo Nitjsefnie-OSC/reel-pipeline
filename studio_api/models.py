@@ -103,6 +103,49 @@ class Storyboard(_File):
     open_questions: list[str]
 
 
+class PlanFormat(_File):
+    aspect: Literal["9:16", "16:9", "1:1"]
+    fps: int = 30
+    seconds: int | float  # the target length; shots must add up to 85-115% of it
+
+
+class PlanMusic(_File):
+    bpm: int | float | None = None  # needed when a shot's length is given in beats
+    track: str = ""
+
+
+class Layer(_File):
+    block: str  # a block id from the registry, e.g. "type.kinetic" or "legacy.end-card"
+    params: dict[str, JsonValue] = {}
+    asset: str = ""  # an asset id when the block shows one (footage, photo, model)
+
+
+class Shot(_File):
+    id: str
+    layers: list[Layer]
+    dur_sec: int | float | None = None  # exactly one of dur_sec / dur_beats
+    dur_beats: int | float | None = None
+    say: str = ""
+    beat: str = ""  # the story beat this shot serves
+    sequence: str = ""  # the library sequence (and variant) this shot belongs to, e.g. "reveal-detail/b"
+    transition_in: str = "cut"
+    proves: str = ""
+
+
+class Plan(_File):
+    """plan.json: the edit plan, the single source of truth for a video (dynamic studio plan, P0)."""
+
+    schema_version: Literal[1] = 1  # files without one are v1; studio_api.plan migrates older versions
+    project: str
+    format: PlanFormat
+    music: PlanMusic | None = None
+    brand: str = ""
+    findings: Findings
+    story: Story
+    shots: list[Shot]
+    open_questions: list[str] = []
+
+
 class Sheet(_File):
     """sheet.json: an image storyboard (a sheet of rendered frames) instead of storyboard.json (#184)."""
 
@@ -197,6 +240,7 @@ M = TypeVar("M", bound=_File)
 SCHEMAS: dict[str, type[_File]] = {
     "project": Project,
     "storyboard": Storyboard,
+    "plan": Plan,
     "sheet": Sheet,
     "approval": Approval,
     "build_run": BuildRun,

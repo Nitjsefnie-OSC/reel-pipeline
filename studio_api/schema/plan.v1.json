@@ -1,0 +1,393 @@
+{
+  "$defs": {
+    "Feature": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "detail": {
+          "title": "Detail",
+          "type": "string"
+        },
+        "proofShot": {
+          "title": "Proofshot",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "detail",
+        "proofShot",
+        "sources"
+      ],
+      "title": "Feature",
+      "type": "object"
+    },
+    "Findings": {
+      "additionalProperties": false,
+      "properties": {
+        "oneLiner": {
+          "title": "Oneliner",
+          "type": "string"
+        },
+        "audience": {
+          "title": "Audience",
+          "type": "string"
+        },
+        "problem": {
+          "title": "Problem",
+          "type": "string"
+        },
+        "features": {
+          "items": {
+            "$ref": "#/$defs/Feature"
+          },
+          "title": "Features",
+          "type": "array"
+        },
+        "proofPoints": {
+          "items": {
+            "$ref": "#/$defs/ProofPoint"
+          },
+          "title": "Proofpoints",
+          "type": "array"
+        },
+        "tone": {
+          "title": "Tone",
+          "type": "string"
+        }
+      },
+      "required": [
+        "oneLiner",
+        "audience",
+        "problem",
+        "features",
+        "proofPoints",
+        "tone"
+      ],
+      "title": "Findings",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "Layer": {
+      "additionalProperties": false,
+      "properties": {
+        "block": {
+          "title": "Block",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "default": {},
+          "title": "Params",
+          "type": "object"
+        },
+        "asset": {
+          "default": "",
+          "title": "Asset",
+          "type": "string"
+        }
+      },
+      "required": [
+        "block"
+      ],
+      "title": "Layer",
+      "type": "object"
+    },
+    "PlanFormat": {
+      "additionalProperties": false,
+      "properties": {
+        "aspect": {
+          "enum": [
+            "9:16",
+            "16:9",
+            "1:1"
+          ],
+          "title": "Aspect",
+          "type": "string"
+        },
+        "fps": {
+          "default": 30,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "seconds": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Seconds"
+        }
+      },
+      "required": [
+        "aspect",
+        "seconds"
+      ],
+      "title": "PlanFormat",
+      "type": "object"
+    },
+    "PlanMusic": {
+      "additionalProperties": false,
+      "properties": {
+        "bpm": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bpm"
+        },
+        "track": {
+          "default": "",
+          "title": "Track",
+          "type": "string"
+        }
+      },
+      "title": "PlanMusic",
+      "type": "object"
+    },
+    "ProofPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "claim": {
+          "title": "Claim",
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim",
+        "sources"
+      ],
+      "title": "ProofPoint",
+      "type": "object"
+    },
+    "Shot": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "title": "Layers",
+          "type": "array"
+        },
+        "durSec": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Dursec"
+        },
+        "durBeats": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Durbeats"
+        },
+        "say": {
+          "default": "",
+          "title": "Say",
+          "type": "string"
+        },
+        "beat": {
+          "default": "",
+          "title": "Beat",
+          "type": "string"
+        },
+        "sequence": {
+          "default": "",
+          "title": "Sequence",
+          "type": "string"
+        },
+        "transitionIn": {
+          "default": "cut",
+          "title": "Transitionin",
+          "type": "string"
+        },
+        "proves": {
+          "default": "",
+          "title": "Proves",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "layers"
+      ],
+      "title": "Shot",
+      "type": "object"
+    },
+    "Story": {
+      "additionalProperties": false,
+      "properties": {
+        "corePromise": {
+          "default": "",
+          "title": "Corepromise",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "hook": {
+          "title": "Hook",
+          "type": "string"
+        },
+        "arc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Arc",
+          "type": "array"
+        },
+        "cta": {
+          "title": "Cta",
+          "type": "string"
+        },
+        "format": {
+          "title": "Format",
+          "type": "string"
+        },
+        "targetSec": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Targetsec"
+        },
+        "styleNotes": {
+          "title": "Stylenotes",
+          "type": "string"
+        }
+      },
+      "required": [
+        "message",
+        "hook",
+        "arc",
+        "cta",
+        "format",
+        "targetSec",
+        "styleNotes"
+      ],
+      "title": "Story",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "plan.json: the edit plan, the single source of truth for a video (dynamic studio plan, P0).",
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "default": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    },
+    "project": {
+      "title": "Project",
+      "type": "string"
+    },
+    "format": {
+      "$ref": "#/$defs/PlanFormat"
+    },
+    "music": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PlanMusic"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "brand": {
+      "default": "",
+      "title": "Brand",
+      "type": "string"
+    },
+    "findings": {
+      "$ref": "#/$defs/Findings"
+    },
+    "story": {
+      "$ref": "#/$defs/Story"
+    },
+    "shots": {
+      "items": {
+        "$ref": "#/$defs/Shot"
+      },
+      "title": "Shots",
+      "type": "array"
+    },
+    "openQuestions": {
+      "default": [],
+      "items": {
+        "type": "string"
+      },
+      "title": "Openquestions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project",
+    "format",
+    "findings",
+    "story",
+    "shots"
+  ],
+  "title": "Plan",
+  "type": "object"
+}
