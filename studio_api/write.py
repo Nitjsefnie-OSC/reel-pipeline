@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
-from studio_api.plan_import import ASPECTS, WORDS_PER_SEC
+from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
 from studio_api.sequences import SEQUENCES, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
@@ -29,12 +29,13 @@ HISTORY = 10  # other projects' newest plans whose variants are avoided (critiqu
 Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
 # shortcut: a keyword list, not a classifier (critique 2, C4); upgrade when the C4-T1 test set exists.
 SENSITIVE = {
-    "religion": r"islam\w*|muslim|quran|hadith|allah|god|church|bible|christian\w*|jew\w*|hindu\w*|pray\w*"
-    r"|halal|haram|fatwa|sin|scholar\w*|religio\w*|faith",
+    "religion": r"islam\w*|muslims?|quran\w*|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?|jewish"
+    r"|hindu\w*|pray\w*|halal|haram|fatwas?|sins?|sinful|scholars?|religio\w*|faiths?",
     "health": r"health\w*|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*|cancer|diet\w*|vaccin\w*"
     r"|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
-    "law": r"law\w*|legal\w*|court\w*|sue|lawsuit\w*|contract\w*|visa\w*|divorce\w*",
-    "money": r"invest\w*|stock\w*|crypto\w*|loan\w*|debt\w*|financ\w*|trading|mortgage\w*|tax\w*",
+    "law": r"laws?|lawyers?|legal\w*|court\w*|sue|lawsuits?|contracts?|visas?|divorce\w*",
+    "money": r"invest|investing|investments?|investors?|stocks?|crypto\w*|loans?|debts?|financ\w*|trading"
+    r"|mortgages?|tax|taxes|taxed|taxation",
 }
 
 
@@ -106,6 +107,10 @@ def _sensitive(text: str) -> list[str]:
     return [k for k, rx in SENSITIVE.items() if re.search(rf"\b(?:{rx})\b", text, re.I)]
 
 
+def _dump(v: Any) -> str:
+    return json.dumps(v, ensure_ascii=False)  # the model reads the text itself, not \u escapes
+
+
 def _norm(s: str) -> str:
     return " ".join(re.findall(r"[a-z0-9']+", s.lower().replace("\u2019", "'")))
 
@@ -113,7 +118,7 @@ def _norm(s: str) -> str:
 def _numbers(s: str) -> set[str]:
     # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
     # claim ledger (critique 2, C3) replaces this check.
-    return set(re.findall(r"\d+(?:[.,]\d+)?", s))
+    return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)))  # 1,000 is 1000
 
 
 def _research(project: Path) -> str:
@@ -208,7 +213,13 @@ def next_step(folder: Path) -> dict[str, Any]:
         return {"error": f"cannot start from {folder}: {e}"}
     seconds = run.brief.seconds
 
-    outline, retry = run.read("outline", Outline.model_validate)
+    def check_outline(data: Any) -> Outline:
+        o = Outline.model_validate(data)
+        if (o.beats[0].role, o.beats[-1].role) != ("hook", "close"):
+            raise ValueError("the first beat must be the hook and the last the close")
+        return o
+
+    outline, retry = run.read("outline", check_outline)
     if retry is not None:
         length = f"{seconds:g} seconds" if seconds else "15-60 seconds"
         return run.request(
@@ -296,17 +307,17 @@ def next_step(folder: Path) -> dict[str, Any]:
         )
 
     plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
-    if problems:
+    if problems[1]:  # only text problems: the model can't fix timing or ids by rewording
         fix, retry = run.read(
             "fix", lambda d: (check_script({"lines": d["lines"]}).lines, check_slots(d["shots"]))
         )
         if retry is not None and "error" not in retry:
-            listing = "\n".join(f"- {p}" for p in problems)
+            listing = "\n".join(f"- {p}" for p in problems[1])
             return run.request(
                 "fix",
                 retry,
-                f"Core promise: {outline.core_promise}\nVoice lines: {json.dumps(script.lines)}\n"
-                f"Shots: {json.dumps(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
+                f"Core promise: {outline.core_promise}\nVoice lines: {_dump(script.lines)}\n"
+                f"Shots: {_dump(shows)}\nFacts: {run.facts.strip()}\n\nA check found these problems:\n"
                 f"{listing}\nReturn all lines and shots again with these problems fixed, nothing else "
                 "changed.",
                 _obj(
@@ -347,7 +358,8 @@ def _assemble(
     variants: list[tuple[str, str]],
     shows: dict[str, str],
     target: float,
-) -> tuple[dict[str, Any], list[str]]:
+) -> tuple[dict[str, Any], tuple[list[str], list[str]]]:
+    """The plan, its plan_problems, and the writer's text problems (the ones a fix step can reword)."""
     shots: list[dict[str, Any]] = []
     beat_of: list[int] = []  # each shot's beat index (two beats may share a role)
     for i, (seq, var) in enumerate(variants):
@@ -398,31 +410,34 @@ def _assemble(
         "shots": shots,
         "openQuestions": open_questions,
     }
-    problems = plan_problems(load_plan(plan))
+    problems: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     for s in shots:
-        text = f"{s.get('say', '')} {s['layers'][0]['params']['shows']}"
+        screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
+        text = " ".join([s.get("say", ""), *re.findall(r'"([^"]*)"', screen)])  # the words heard or read
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
+        if s.get("say") and _norm(s["say"]) in _norm(s["layers"][0]["params"]["shows"]):
+            problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
     for i, line in enumerate(lines):
         sec = sum(
             shot_seconds(None, s["durBeats"], bpm) or 0 for s, b in zip(shots, beat_of, strict=True) if b == i
         )
-        words = len(_norm(line).split())
-        if words > WORDS_PER_SEC * sec * 1.15:
-            problems.append(
-                f"line {i + 1}: {words} words is too long for {sec:.1f} s "
-                f"(at most {int(WORDS_PER_SEC * sec)})"
-            )
-    return plan, problems
+        words, most = word_count(line), int(WORDS_PER_SEC * sec * 1.15)
+        if words > most:
+            problems.append(f"line {i + 1}: {words} words is too long for {sec:.1f} s (at most {most})")
+    return plan, (plan_problems(load_plan(plan)), problems)
 
 
-def _publish_plan(folder: Path, plan: dict[str, Any], problems: list[str]) -> dict[str, Any]:
+def _publish_plan(folder: Path, plan: dict[str, Any], issues: tuple[list[str], list[str]]) -> dict[str, Any]:
     """plan.json beside write/, or plan-<time>.json when one exists (never written over)."""
-    plan["openQuestions"] += [f"writer check: {p}" for p in problems]
+    plan["openQuestions"] += [f"plan check: {p}" for p in issues[0]] + [
+        f"writer check: {p}" for p in issues[1]
+    ]
+    problems = issues[0] + issues[1]
     text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     out = folder.parent / "plan.json"
     if out.exists():

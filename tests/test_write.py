@@ -160,3 +160,39 @@ def test_blank_slot_is_retried_plan_json_kept_and_a_finished_run_answers_the_sam
     assert steps.count("slots") == 2 and (d / "slots.bad-1.json").exists()
     assert (d.parent / "plan.json").read_text("utf8") == "{}" and Path(done["plan"]).name.startswith("plan-")
     assert next_step(d) == done and len(list(d.parent.glob("plan-*.json"))) == 1
+
+
+def test_outline_must_open_on_a_hook_and_end_on_a_close_and_screens_never_repeat_the_voice(
+    tmp_path: Path,
+) -> None:
+    d = brief(tmp_path)
+    (d / "outline.json").write_text(json.dumps({**OUTLINE, "beats": OUTLINE["beats"][:2]}), "utf8")
+    assert "close" in next_step(d)["prompt"]  # rejected and asked again
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] != "slots":
+            return answer(req)
+        return {k: {"shows": SCRIPT["lines"][int(k.split(".")[0]) - 1]} for k in req["schema"]["properties"]}
+
+    seen: list[str] = []
+    run(d, lambda req: seen.append(req["prompt"]) or model(req))
+    assert "repeats the voice line" in seen[-1]  # the fix step is told
+
+
+def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> None:
+    from studio_api.write import _numbers, _sensitive
+
+    assert _sensitive("why Muslims fast") == ["religion"] and _sensitive("taxes on churches") == [
+        "religion",
+        "money",
+    ]
+    assert _sensitive("a jewelry shop, a taxi app, a lawn mower, a scholarship guide") == []
+    assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
+
+
+def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    bad = {"lines": [*SCRIPT["lines"][:2], "Follow for more."]}
+    done, steps = run(d, lambda req: bad if req["step"] == "script" else answer(req))
+    assert steps[-1] == "fix" and done["problems"] == []
+    assert not json.loads((d.parent / "plan.json").read_text("utf8"))["openQuestions"]
