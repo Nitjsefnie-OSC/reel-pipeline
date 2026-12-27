@@ -4,6 +4,9 @@ on:
   push:
     branches: ["main"]
   pull_request: # every PR, whatever branch it targets
+  schedule:
+    - cron: "17 3 * * *" # nightly, for the macOS job below
+  workflow_dispatch: # run on demand, e.g. the macOS job before a release
 
 permissions:
   contents: read # checks only read the code
@@ -145,6 +148,9 @@ jobs:
 
   macos:
     name: macOS (studio tests, pytest)
+    # Not on PRs: GitHub's arm64 macOS pool is capacity-limited ("not acquired by Runner ... after multiple
+    # attempts"), so PR runs sat queued and were cancelled at 15 min. main, nightly and on-demand runs keep it tested.
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest # Apple Silicon (arm64): prepared for, not yet tested end to end
     steps:
       - name: Checkout repository
