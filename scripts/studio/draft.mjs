@@ -261,15 +261,19 @@ export function normalize(sb, slug, model, log = () => {}) {
   return kept;
 }
 
-/** A revision keeps the on-screen content of any scene whose type and visual are unchanged: no remaking, no drift. */
-function keepScreens(sb, previous) {
+/**
+ * A revision keeps the on-screen content of any scene whose type, visual and voice line are unchanged: no remaking,
+ * no drift. A rewritten line gets a new screen, or its old text would stay on screen under the new voice.
+ */
+export function keepScreens(sb, previous) {
+  const key = (s) => `${screenKey(s)}|${String(s.say || "").trim()}`;
   const old = new Map(
     (previous?.scenes || [])
       .filter((s) => s.screen && s.screenKey === screenKey(s))
-      .map((s) => [screenKey(s), s.screen]),
+      .map((s) => [key(s), s.screen]),
   );
   for (const s of sb.scenes) {
-    const screen = old.get(screenKey(s));
+    const screen = old.get(key(s));
     if (screen) Object.assign(s, { screen, screenKey: screenKey(s) });
   }
 }

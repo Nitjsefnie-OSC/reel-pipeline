@@ -3541,3 +3541,28 @@ test("hardware profiles: each card and system gets the right profile and PyTorch
     /Less than 8 GB/,
   );
 });
+
+test("a revision that rewrites a line gets a new screen; an unchanged scene keeps its screen", async () => {
+  const { keepScreens } = await import("./draft.mjs");
+  const old = withScreen(
+    { ...ctaScene(), say: "Fifty times a second." },
+    { lines: ["Urban noise."] },
+  );
+  const same = withScreen(
+    { ...ctaScene(), say: "Ship it." },
+    { lines: ["Ship it."] },
+  );
+  const next = {
+    scenes: [
+      { ...ctaScene(), say: "Folds flat. Goes anywhere." }, // same visual, new line
+      { ...ctaScene(), say: "Ship it." }, // unchanged
+    ],
+  };
+  keepScreens(next, { scenes: [old, same] });
+  assert.equal(
+    next.scenes[0].screen,
+    undefined,
+    "the old text must not stay under the new voice",
+  );
+  assert.deepEqual(next.scenes[1].screen, { lines: ["Ship it."] });
+});
