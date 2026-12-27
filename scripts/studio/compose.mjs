@@ -1342,15 +1342,18 @@ export function polish(
   return script;
 }
 
+/** Does this composed scene ask for an image or clip to be generated (FLUX / LTX through ComfyUI)? */
+// Every key pipeline/assets.py generates: aiImage, aiVideo and the <slot>AiImage / <slot>AiVideo fields, as an object or a prompt string.
+// shortcut: a generated file already in the asset cache still counts; fine until people build without ComfyUI after generating with it.
+export const needsGeneratedImage = (scene) =>
+  /"(?:ai|[a-z]+Ai)(?:Image|Video)"\s*:\s*(?:\{|"[^"])/.test(
+    JSON.stringify(scene),
+  );
+
 /**
  * Can this storyboard become a valid video.json? Returns problems per scene (same order as sb.scenes).
  * Used by the review page (locks Approve) and by the script step (belt and braces).
  */
-/** Does this composed scene ask for an image or clip to be generated (FLUX / LTX through ComfyUI)? */
-// shortcut: a generated file already in the asset cache still counts; fine until people build without ComfyUI after generating with it.
-export const needsGeneratedImage = (scene) =>
-  /"(aiImage|aiVideo|objectAiImage)"\s*:\s*\{/.test(JSON.stringify(scene));
-
 export function checkRenderable(
   slug,
   sb,

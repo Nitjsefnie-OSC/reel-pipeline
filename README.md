@@ -276,7 +276,7 @@ your card.
   `generated-*.json` from `new-video.mjs` stays out of both.
 - **No image generator (no ComfyUI, or no graphics card).** The studio notices and drafts from the scene catalog
   and the [library](#reusable-library) only. If a scene still needs a generated image, Approve stays locked and says
-  so: pick another scene or a library object. `STUDIO_IMAGES=0` forces this mode on a machine that has ComfyUI;
+  so: pick another scene or a library object. `STUDIO_IMAGES=0` (or `false`/`no`/`off`) forces this mode on a machine that has ComfyUI;
   `doctor` notes ComfyUI as missing but still reports ready.
 - **Macs share one memory** between the processor and the graphics, so "16 GB" covers both, plus macOS itself.
   Ollama uses the M chip's graphics; Kokoro runs on the processor.

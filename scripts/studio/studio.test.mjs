@@ -3377,4 +3377,35 @@ test("a scene that needs FLUX or LTX is spotted, so Approve can lock without an 
     }),
     false,
   );
+  assert.equal(
+    needsGeneratedImage({ type: "type-sky", skyAiImage: { prompt: "dawn" } }),
+    true,
+  );
+  assert.equal(
+    needsGeneratedImage({ type: "orb", orbAiVideo: { prompt: "glow" } }),
+    true,
+  );
+  assert.equal(
+    needsGeneratedImage({ type: "image", aiImage: "a cat on a desk" }),
+    true,
+  );
+  assert.equal(needsGeneratedImage({ type: "image", aiImage: "" }), false);
+});
+
+test("STUDIO_IMAGES reads the usual yes and no words", async () => {
+  const { hasImageGenerator } = await import("./doctor.mjs");
+  const before = process.env.STUDIO_IMAGES;
+  try {
+    for (const v of ["1", "true", "YES", "on"]) {
+      process.env.STUDIO_IMAGES = v;
+      assert.equal(hasImageGenerator(), true, v);
+    }
+    for (const v of ["0", "false", "No", "off"]) {
+      process.env.STUDIO_IMAGES = v;
+      assert.equal(hasImageGenerator(), false, v);
+    }
+  } finally {
+    if (before === undefined) delete process.env.STUDIO_IMAGES;
+    else process.env.STUDIO_IMAGES = before;
+  }
 });

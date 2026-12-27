@@ -133,11 +133,15 @@ export function findComfy() {
   return { dir, candidates, found: fs.existsSync(path.join(dir, "main.py")) };
 }
 
-/** Can this machine generate images? STUDIO_IMAGES=0/1 decides; otherwise whether ComfyUI is installed. */
-export const hasImageGenerator = () =>
-  process.env.STUDIO_IMAGES
-    ? process.env.STUDIO_IMAGES === "1"
-    : findComfy().found;
+/** Can this machine generate images? STUDIO_IMAGES (1/true/yes/on or 0/false/no/off) decides; otherwise whether ComfyUI is installed. */
+export function hasImageGenerator() {
+  const v = String(process.env.STUDIO_IMAGES || "")
+    .trim()
+    .toLowerCase();
+  if (["1", "true", "yes", "on"].includes(v)) return true;
+  if (["0", "false", "no", "off"].includes(v)) return false;
+  return findComfy().found;
+}
 
 export async function doctor({ model = MODEL, log = console.log } = {}) {
   const rows = [];
