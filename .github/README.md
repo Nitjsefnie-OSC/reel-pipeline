@@ -71,7 +71,7 @@ can go to this level: the watch, the 3D shots and the voice were all made with r
   <a href="media/launch-2.mp4"><img src="media/launch-2.webp" alt="NollaFrame launch film: watch parts close into a watch, a coin spins on a desk, and the NollaFrame logo ends it" width="720"></a>
 </p>
 
-<p align="center"><b>NollaFrame's launch film,</b> made with reel-pipeline and a coding agent. The watch is made up.
+<p align="center"><b>NollaFrame's launch film,</b> made by reel-pipeline, with a coding agent driving Blender for the 3D objects. The watch is made up.
 <a href="media/launch-2.mp4">Watch with sound (MP4, 48 s)</a></p>
 
 ## Questions
