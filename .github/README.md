@@ -2,7 +2,7 @@
 
 **Make a launch video for your product on your own computer. Free, every time.**
 
-Status: early (v0.3), tested on one Windows 11 laptop with an 8 GB NVIDIA card. NollaFrame is the project's name;
+Status: early (v0.3). Prepared for Windows, Linux and Mac, with NVIDIA, AMD, Apple or no graphics card; tested end to end on one Windows 11 laptop with an 8 GB NVIDIA card. NollaFrame is the project's name;
 `reel-pipeline` is the repo.
 
 > Want the technical details: how it works, every command, the hardware table, the studio API and guardrails?

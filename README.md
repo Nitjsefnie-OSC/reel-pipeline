@@ -242,10 +242,13 @@ scripts can instead clone a voice: with `"tts": "chatterbox"` and a clean 10–1
 
 ## Hardware and platforms
 
-**Only one setup is tested:** Windows 11, NVIDIA RTX 3070 Ti laptop GPU (8 GB VRAM), 16 GB RAM. The rest of this
-section is our estimate, from the model sizes and from what Ollama and ComfyUI say they support. If you try another
-computer, please [open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and what
-didn't: that's the most useful contribution right now.
+**Prepared for every common computer, tested end to end on one.** Setup detects your computer and installs the
+matching build: Windows, Linux and Mac; NVIDIA, AMD, Apple M-chip and Intel Arc graphics, or no graphics card at all
+(then the studio uses the scene catalog and the library instead of generated images). CI runs the tests on Linux,
+Windows and macOS. But a full video, from start to MP4, has only been made on Windows 11 with an NVIDIA RTX 3070 Ti
+laptop GPU (8 GB VRAM) and 16 GB RAM. The rest of this section is our estimate. If you try another computer, please
+[open an issue](https://github.com/Reh1t/reel-pipeline/issues/new/choose) with what worked and what didn't: that's the
+most useful contribution right now.
 
 Three parts need power, one at a time: the **writer** (Ollama), the **voice** (Kokoro) and the **images**
 (ComfyUI with FLUX.2). The images need a graphics card most. With 8 GB of RAM or less, go by the RAM row, whatever
@@ -259,8 +262,9 @@ your card.
 | Less than 4 GB VRAM or no graphics card, 16 GB RAM | storyboard, preview stills, voice and rendering, all slow | `qwen3.5:4b` | skip |
 | 8 GB RAM | tight: close other apps and expect it to be slow | `qwen3.5:2b` (2.7 GB) | skip, unless you have 4 GB VRAM or more |
 | 4 GB RAM | not enough for the full tool | none | use the [mini-studio](https://reh1t.github.io/reel-pipeline/#try) in your browser |
-| AMD or Intel Arc card | the writer and images may use your card; the voice runs on the processor | by VRAM, as above | yes, with ComfyUI's [AMD or Intel setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md) |
-| Mac with an M chip, 16 GB or more | probably everything, slower | `qwen3.5:9b`, or `qwen3.5:4b` if it feels tight | try it, with ComfyUI's [Mac setup](https://github.com/comfyanonymous/ComfyUI/blob/master/docs/installation.md#apple-mac-silicon) |
+| AMD card on Linux (ROCm), or Intel Arc | prepared, untested: setup installs the ROCm or XPU build of PyTorch | by VRAM, as above | try it |
+| AMD card on Windows | prepared, untested: the writer may use the card; voices and images run on the processor | by VRAM, as above | skip |
+| Mac with an M chip, 16 GB or more | prepared, untested: probably everything, slower | `qwen3.5:9b`, or `qwen3.5:4b` if it feels tight | try it |
 | Mac with an M chip, 8 GB | storyboard, preview stills, voice and rendering | `qwen3.5:2b` | skip |
 | Mac with an Intel chip | the setup below won't work: PyTorch 2.6 has no version for it | none | use the mini-studio |
 
@@ -279,10 +283,11 @@ your card.
   so: pick another scene or a library object. `STUDIO_IMAGES=0` (or `false`/`no`/`off`) forces this mode, for example when ComfyUI is installed but has no graphics card or no FLUX files;
   `doctor` notes ComfyUI as missing but still reports ready.
 - **Macs share one memory** between the processor and the graphics, so "16 GB" covers both, plus macOS itself.
-  Ollama uses the M chip's graphics; Kokoro runs on the processor.
+  Ollama and the Chatterbox voice use the M chip's graphics; Kokoro runs on the processor.
 - **Linux:** go by your graphics card in the table and use the Linux commands above. Ollama and ComfyUI both support it.
-- **No NVIDIA card on Windows:** install PyTorch with `pip install torch==2.6.0 torchaudio==2.6.0` instead of the
-  `+cu124` line. Kokoro works without a graphics card. The Chatterbox and Qwen3-TTS voices need NVIDIA.
+- **No NVIDIA card:** setup installs the right PyTorch for your computer (`doctor` shows what it found). Kokoro and
+  Chatterbox work on any computer (Chatterbox is slow on the processor); the Qwen3-TTS voice needs NVIDIA.
+  `STUDIO_TORCH_DEVICE=cpu` forces the processor.
 - **Disk:** plan for about 25 GB with images, or about 10 GB without. LTX-Video adds 7.4 GB.
 - **Known gaps** are in the [CHANGELOG](./CHANGELOG.md#known-limitations).
 
@@ -605,7 +610,8 @@ written to `out/projects/<slug>/qa/report.md`. Taste still needs your eyes; see 
 - [x] Typed studio API (FastAPI + MCP) with a hash-chained audit log: agents drive everything except approval
 - [x] Guardrails as data (`policy.yaml`), versioned and audited; per-step build tracing (time, tokens, error codes)
 - [ ] Directed films from data: one `film.json` per film and one renderer, written by a local model, no code per film
-- [ ] Linux and macOS verified end to end (`scripts/make.mjs`, ComfyUI paths)
+- [x] Linux, macOS, AMD, Apple M-chip, Intel Arc and no-GPU computers detected, with the matching install
+- [ ] Linux, macOS, AMD and no-GPU computers verified end to end (a full video on each)
 - [ ] Critic loop: a local vision model reviews frame sheets and proposes fixes before you watch
 - [ ] More looks: problem → offer explainer (long-form), product-as-narrator (vertical)
 - [x] Studio-made 9:16 and 1:1 videos (`--aspect`), story formats (`--story-format`), real app footage
