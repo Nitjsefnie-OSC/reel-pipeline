@@ -7,6 +7,7 @@ changed. base_hash must be the plan's current hash, so an edit made on an older 
 from __future__ import annotations
 
 import copy
+import re
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
@@ -81,6 +82,13 @@ Op = Annotated[Set | SetParam | SetBlock | SwapAsset | Move | Insert | Remove, F
 OPS: TypeAdapter[list[Op]] = TypeAdapter(list[Op])
 
 
+def _kind(problem: str) -> str:
+    """A problem without its numbers ("s2: 0.40 s is shorter..." -> "s2: # s is shorter..."), so a shot made
+    better but not yet fixed is the same problem, not a new one. The shot id before ": " is kept whole."""
+    shot, sep, rest = problem.partition(": ")
+    return shot + sep + re.sub(r"\d+(\.\d+)?", "#", rest) if sep else problem
+
+
 def _find(shots: list[dict[str, Any]], sid: str) -> int:
     for i, s in enumerate(shots):
         if s["id"] == sid:
@@ -135,7 +143,7 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
         raise PlanConflict("the plan changed since it was read: reload it and redo the edit")
     try:
         out = migrate_plan(copy.deepcopy(plan))  # edits work on the current version of the plan
-        before = set(plan_problems(Plan.model_validate(out, strict=True), length=False))
+        before = {_kind(p) for p in plan_problems(Plan.model_validate(out, strict=True), length=False)}
     except ValueError as e:
         raise PlanOpError(f"the plan is invalid before any edit: {e}") from e
     try:
@@ -148,7 +156,7 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
         problems = plan_problems(Plan.model_validate(out, strict=True), length=False)
     except ValueError as e:  # ValidationError is a ValueError
         raise PlanOpError(f"the edit makes an invalid plan: {e}") from e
-    new = [p for p in problems if p not in before]  # problems already there don't block other edits
+    new = [p for p in problems if _kind(p) not in before]  # problems already there don't block other edits
     if new:  # unrenderable; the total-length check stays advice while editing
         raise PlanOpError(f"the edit makes an unrenderable plan: {'; '.join(new)}")
     return out

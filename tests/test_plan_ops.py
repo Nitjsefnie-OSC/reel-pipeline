@@ -84,6 +84,15 @@ def test_a_problem_already_in_the_plan_does_not_block_other_edits() -> None:
     assert out["shots"][0]["say"] == "fine"
 
 
+def test_improving_a_problem_shot_is_allowed_but_breaking_another_is_not() -> None:
+    p = base()
+    p["shots"][1]["durSec"] = 0.3
+    out = run(p, {"op": "set", "shot": "s2", "field": "durSec", "value": 0.4})  # better, not yet fixed
+    assert out["shots"][1]["durSec"] == 0.4
+    with pytest.raises(PlanOpError, match=r"s1: 0\.20 s is shorter"):
+        run(p, {"op": "set", "shot": "s1", "field": "durSec", "value": 0.2})  # a new shot with the problem
+
+
 def test_a_loosely_typed_input_is_reported_as_the_plans_fault() -> None:
     p = base()
     p["format"]["fps"] = "30"
