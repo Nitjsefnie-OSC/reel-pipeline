@@ -2,7 +2,7 @@
 
 python -m studio_api.plan check <plan.json>    prints the problems; exit 1 if there are any, 2 if unreadable
 python -m studio_api.plan import <storyboard.json> [aspect]
-    writes plan.json beside it (never over one); aspect defaults to the storyboard's, then project.json's
+    writes plan.json beside it (never over one); aspect defaults to the one the studio builds
 """
 
 from __future__ import annotations
@@ -83,18 +83,12 @@ def plan_problems(plan: Plan) -> list[str]:
     return problems
 
 
-def _aspect_of(sb: dict[str, Any], project: Path) -> str:
-    """The storyboard's aspect, else project.json's (read only then; a broken one is skipped), else 9:16."""
+def _aspect_of(sb: dict[str, Any]) -> str:
+    """The aspect the studio builds: story.format, else 16:9 (compose.mjs: story.format || base.aspect)."""
     from studio_api.plan_import import ASPECTS
 
     own = sb.get("story", {}).get("format")
-    if own in ASPECTS:
-        return str(own)
-    try:
-        theirs = json.loads(project.read_text("utf8")).get("format")
-    except (OSError, ValueError, AttributeError):
-        theirs = None
-    return str(theirs) if theirs in ASPECTS else "9:16"
+    return str(own) if own in ASPECTS else "16:9"
 
 
 def import_storyboard(path: Path, aspect: str | None) -> int:
@@ -106,7 +100,7 @@ def import_storyboard(path: Path, aspect: str | None) -> int:
         return 2
     try:
         sb = json.loads(path.read_text("utf8"))
-        aspect = aspect or _aspect_of(sb, path.with_name("project.json"))
+        aspect = aspect or _aspect_of(sb)
         data = storyboard_to_plan(sb, aspect)
         notes = plan_problems(load_plan(data))  # the schema must pass; layout notes are shown, not fatal
         with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
