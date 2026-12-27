@@ -85,20 +85,21 @@ export function parseWinVideo(out) {
   return cards.sort((a, b) => rank(b) - rank(a))[0] || null;
 }
 
-/** Linux `lspci` lines → an AMD or Intel card seen even without its drivers. */
+/** Linux `lspci` lines → an Intel Arc or AMD card seen even without its drivers (NVIDIA is read with nvidia-smi). */
 export function parseLspci(out) {
-  const line = String(out || "")
+  const lines = String(out || "")
     .split("\n")
-    .find(
-      (l) =>
-        /(vga|3d|display)/i.test(l) && /(amd|ati|radeon|intel.*arc)/i.test(l),
-    );
-  if (!line) return null;
-  return {
-    vendor: /intel/i.test(line) ? "intel" : "amd",
-    name: line.split(": ").pop().trim(),
-    vramGB: 0,
+    .filter((l) => /(vga|3d|display)/i.test(l));
+  const card = (vendor, re) => {
+    const line = lines.find((l) => re.test(l));
+    return line
+      ? { vendor, name: line.split(": ").pop().trim(), vramGB: 0 }
+      : null;
   };
+  return (
+    card("intel", /intel.*\barc\b/i) ||
+    card("amd", /\[AMD\/ATI\]|advanced micro devices|\bradeon\b/i)
+  );
 }
 
 /** The profile for a platform and card. ROCm PyTorch exists only on Linux; Intel's built-in graphics don't count. */
@@ -161,7 +162,10 @@ export function detectHardware({
 }
 
 /** The PyTorch 2.6 build for a profile: `uv pip install` arguments after `--python <py>`. */
-export function torchPackages(profile) {
+export function torchPackages(
+  profile,
+  { platform = process.platform, arch = process.arch } = {},
+) {
   const pins = (tag) => [
     `torch==2.6.0${tag}`,
     `torchaudio==2.6.0${tag}`,
@@ -175,7 +179,21 @@ export function torchPackages(profile) {
   if (profile === "rocm") return [...pins("+rocm6.2.4"), ...index("rocm6.2.4")]; // Linux only
   if (profile === "xpu") return [...pins("+xpu"), ...index("xpu")];
   if (profile === "mps") return pins(""); // the macOS wheels on PyPI include Metal (MPS)
-  return [...pins("+cpu"), ...index("cpu")]; // ~0.2 GB instead of a ~2.5 GB GPU build
+  // ~0.2 GB instead of a ~2.5 GB GPU build; the cpu index has +cpu wheels only for x64 Windows and Linux
+  if (arch === "x64" && (platform === "win32" || platform === "linux"))
+    return [...pins("+cpu"), ...index("cpu")];
+  return pins("");
+}
+
+/** What to do about this computer's graphics, for doctor. */
+export function hardwareHint({ gpu, profile }) {
+  if (profile === "cuda")
+    return "Less than 8 GB: a smaller writer, and images are slower (README.md, Hardware and platforms)";
+  if (profile !== "cpu")
+    return "Prepared, not yet tested on this kind of card: tell us how it goes (github.com/Reh1t/reel-pipeline/issues/18)";
+  return gpu
+    ? "No PyTorch build uses this card here: videos use the scene catalog and the library (README.md, Hardware and platforms)"
+    : "No graphics card for images: videos use the scene catalog and the library (README.md, Hardware and platforms)";
 }
 
 /** One line for doctor and setup. */

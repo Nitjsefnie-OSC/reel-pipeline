@@ -3403,7 +3403,31 @@ test("hardware profiles: each card and system gets the right profile and PyTorch
 
   const none = at("linux", "x64", {});
   assert.deepEqual([none.gpu, none.profile], [null, "cpu"]);
-  assert.match(h.torchPackages("cpu").join(" "), /\+cpu .*whl\/cpu/);
+  assert.match(
+    h.torchPackages("cpu", { platform: "linux", arch: "x64" }).join(" "),
+    /\+cpu .*whl\/cpu/,
+  );
   assert.match(h.describeHardware(none), /processor only/);
   assert.equal(h.parseRocmSmi("not json"), null);
+  // lspci: the Arc beats the built-in Intel graphics, and "Corporation" is not "ATI".
+  const lspci = [
+    "00:02.0 VGA compatible controller: Intel Corporation Raptor Lake-S GT1 [UHD Graphics 770]",
+    "03:00.0 VGA compatible controller: Intel Corporation DG2 [Arc A770]",
+  ].join("\n");
+  assert.equal(h.parseLspci(lspci).name, "Intel Corporation DG2 [Arc A770]");
+  assert.equal(
+    h.parseLspci(
+      "01:00.0 VGA compatible controller: NVIDIA Corporation GA104 [GeForce RTX 3070]",
+    ),
+    null,
+  );
+  assert.deepEqual(
+    h.torchPackages("cpu", { platform: "linux", arch: "arm64" }),
+    h.torchPackages("mps"),
+  );
+  assert.match(h.hardwareHint(amdWin), /No PyTorch build uses this card/);
+  assert.match(
+    h.hardwareHint({ gpu: { vendor: "nvidia" }, profile: "cuda" }),
+    /Less than 8 GB/,
+  );
 });

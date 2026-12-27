@@ -17,7 +17,7 @@ import { ROOT } from "./project.mjs";
 import { API_PORT, EMBED_MODEL, MODEL } from "./config.mjs";
 import { FLUX_FILES } from "./models.mjs";
 import { OLLAMA } from "./ollama.mjs";
-import { describeHardware, detectHardware } from "./hardware.mjs";
+import { describeHardware, detectHardware, hardwareHint } from "./hardware.mjs";
 
 const WIN = process.platform === "win32";
 const PY = path.join(
@@ -333,9 +333,7 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     "Graphics (NVIDIA 8 GB is the tested setup)",
     hw.profile === "cuda" && hw.gpu.vramGB >= 7.5,
     describeHardware(hw),
-    hw.profile === "cpu"
-      ? "No graphics card for images: videos use the scene catalog and the library (README.md, Hardware and platforms)"
-      : "Prepared but not yet tested here, or less VRAM: see README.md, Hardware and platforms",
+    hardwareHint(hw),
   );
 
   const chrome = findBrowser();

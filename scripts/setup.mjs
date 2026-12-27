@@ -148,7 +148,7 @@ const torchArgs = (py) => [
   "install",
   "--python",
   py,
-  ...torchPackages(HW.profile),
+  ...torchPackages(HW.profile, HW),
 ];
 
 /** ComfyUI's own Python, found like pipeline/assets.py does: its venv (either layout) or the portable build's. */
@@ -314,7 +314,7 @@ async function main() {
     !comfy.found &&
     (await ask(
       HW.profile === "cpu"
-        ? `No graphics card for images was found, so each image would take minutes. Install ComfyUI (the image engine) into ${comfy.dir} anyway? Videos from the scene catalog work without it.`
+        ? `No graphics card the image engine can use was found, so each image would take minutes. Install ComfyUI (the image engine) into ${comfy.dir} anyway? Videos from the scene catalog work without it.`
         : `Install ComfyUI (the image engine) into ${comfy.dir}? Videos without generated images work without it.`,
     ))
   ) {
