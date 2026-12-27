@@ -82,7 +82,7 @@ export function calloutLabel(
   const dx = width * 0.22 * (px > width / 2 ? -1 : 1);
   const dy = height * 0.11 * (py - height * 0.12 < area.top ? 1 : -1);
   return {
-    x: clampTo(px + dx, area.left + width * 0.15, area.right - width * 0.15),
+    x: clampTo(px + dx, area.left + width * 0.22, area.right - width * 0.22), // half the label's 44% width
     y: clampTo(py + dy, area.top, area.bottom),
   };
 }

@@ -39,7 +39,8 @@ export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
       side: "right",
     },
   ];
-  const winner = ["left", "right"].includes(String(p.winner)) ? p.winner : "";
+  const side = String(p.winner).trim().toLowerCase();
+  const winner = side === "left" || side === "right" ? side : "";
   const rows = 1 + Math.max(...cols.map((c) => c.items.length));
   const starts = staggerStarts(rows, durationInFrames, fps);
   const mid = (A.left + A.right) / 2;
@@ -84,7 +85,8 @@ export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             weight={r ? 600 : 800}
             color={loser ? p.accent : p.ink}
             maxWidth={colW}
-            maxLines={2}
+            maxLines={r ? 2 : undefined}
+            oneLine={!r} // the winner's underline sits under one line
           >
             {t}
           </Label>
@@ -128,7 +130,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             color={p.accent}
             w={w}
           />
-          {value * t > 0.5 ? (
+          {value * t > 0 ? (
             <path
               d={`M${x0},${y0} A${r},${r} 0 0 1 ${xv},${yv}`}
               stroke={p.ink}
@@ -149,7 +151,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
         color={p.ink}
         maxWidth={r * 1.6}
       >
-        {Math.round(value * t)}
+        {(value * t).toFixed(decimalsOf(value))}
         {String(p.unit)}
       </Label>
       <Label
@@ -234,7 +236,7 @@ export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const labelW = rows.some((r) => r.label) ? (A.right - A.left) * 0.26 : 0;
   const x0 = A.left + labelW;
   const shown = (i: number, t: number) =>
-    `${(values[i] * t).toFixed(decimalsOf(rows[i].value))}${String(p.unit)}`;
+    `${(rows[i].value * t).toFixed(decimalsOf(rows[i].value))}${String(p.unit)}`;
   const widest = Math.max(
     0,
     ...values.map(

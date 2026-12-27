@@ -93,6 +93,13 @@ test("the callout label sits on the roomier side, below the point when it is nea
   const left = calloutLabel(0.8, 0.5, a, 1080, 1920);
   assert.ok(left.x < 0.8 * 1080);
   assert.ok(calloutLabel(0.5, 0.18, a, 1080, 1920).y > 0.18 * 1920);
+  for (const x of [0, 0.5, 1]) {
+    const c = calloutLabel(x, 0.5, a, 1080, 1920).x;
+    assert.ok(
+      c - 0.22 * 1080 >= a.left - 1e-9 && c + 0.22 * 1080 <= a.right + 1e-9,
+      "label box in the safe area",
+    );
+  }
 });
 
 test("diagram defaults: brand greys only, and wrong types in a plan fall back to them", () => {
