@@ -1,8 +1,15 @@
+import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { INTER_FONT } from "../fonts";
 import { EASE, prog } from "../kit/motion";
-import { diagramArea, staggerStarts, strings } from "./diagramMath";
+import {
+  boxGap,
+  diagramArea,
+  fitSize,
+  staggerStarts,
+  strings,
+} from "./diagramMath";
 
 /**
  * Explainer diagrams (dynamic studio plan point 17): flat strokes that draw on and parts that appear in turn,
@@ -74,6 +81,8 @@ export const Label: React.FC<{
   align?: "center" | "left";
   /** Which part of the text sits on y, as a translateY share: -50 its middle, -100 its bottom, 0 its top. */
   anchor?: number;
+  /** Keep to one line: shrink to fit (down to 75%), then cut with an ellipsis. Never spills out of its box. */
+  oneLine?: boolean;
   children: React.ReactNode;
 }> = ({
   x,
@@ -85,9 +94,24 @@ export const Label: React.FC<{
   weight = 700,
   align = "center",
   anchor = -50,
+  oneLine = false,
   children,
 }) => {
   const t = prog(useCurrentFrame(), at, FADE, EASE.out);
+  const fontSize =
+    oneLine && typeof children === "string"
+      ? fitSize(
+          measureText({
+            text: children,
+            fontFamily: INTER_FONT,
+            fontSize: size,
+            fontWeight: String(weight),
+            letterSpacing: "-0.01em",
+          }).width,
+          maxWidth,
+          size,
+        )
+      : size;
   return (
     <div
       style={{
@@ -98,9 +122,14 @@ export const Label: React.FC<{
         transform: `translateY(calc(${anchor}% + ${(1 - t) * size * 0.3}px))`,
         opacity: t,
         color,
-        fontSize: size,
+        fontSize,
         fontWeight: weight,
         lineHeight: 1.1,
+        ...(oneLine && {
+          whiteSpace: "nowrap",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+        }),
         textAlign: align,
         letterSpacing: "-0.01em",
       }}
@@ -127,18 +156,19 @@ export const arrow = (
   return `M${x1},${y1} L${x2},${y2} M${hx(0.5)},${hy(0.5)} L${x2},${y2} L${hx(-0.5)},${hy(-0.5)}`;
 };
 
-/** Steps in boxes joined by arrows, down the frame in 9:16, across it in 16:9. */
+/** Steps in boxes joined by arrows: down the frame in 9:16 (and in 16:9 past 3 steps, which would not fit across), else across. */
 export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
   const steps = strings(p.steps, ["Idea", "Plan", "Video"], 5);
   const n = steps.length;
   const starts = staggerStarts(n, durationInFrames, fps);
-  const down = A.portrait;
+  const down = A.portrait || n > 3;
   const span = down ? A.bottom - A.top : A.right - A.left;
-  const gap = A.label * 1.6; // room for an arrow
+  // room for an arrow, less when many steps need the space for one-line boxes
+  const gap = boxGap(span, n, A.label * 1.4, A.label * 0.5, A.label * 1.6);
   const size = (span - gap * (n - 1)) / n;
-  const bw = down ? A.right - A.left : size;
+  const bw = down ? Math.min(A.right - A.left, width * 0.6) : size;
   const bh = down ? Math.min(size, A.label * 2.6) : A.label * 3;
   const pitch = down ? bh + gap : size + gap;
   const used = pitch * n - gap;
@@ -146,7 +176,7 @@ export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const cy = (A.top + A.bottom) / 2;
   const pos = (i: number) =>
     down
-      ? { x: A.left, y: origin + i * pitch }
+      ? { x: (width - bw) / 2, y: origin + i * pitch }
       : { x: origin + i * pitch, y: cy - bh / 2 };
   const stroke = A.label * 0.07;
   return (
@@ -196,6 +226,7 @@ export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             size={A.label}
             color={p.ink}
             maxWidth={bw - A.label * 0.6}
+            oneLine
           >
             {s}
           </Label>
@@ -264,6 +295,7 @@ export const Process: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             color={p.ink}
             maxWidth={A.right - cx - r * 1.7}
             align="left"
+            oneLine
           >
             {s}
           </Label>

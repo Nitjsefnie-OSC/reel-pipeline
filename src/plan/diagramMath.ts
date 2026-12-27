@@ -1,26 +1,16 @@
 /** The diagram blocks' pure parts (param checks, layout, reveal timing), free of Remotion so `node --test` runs them. */
 
-/** A list of strings, at most `max`, or the fallback when the param is not a non-empty list of strings. */
-export const strings = (
+/** The strings of a list param, at most `max` (blocks.json names each block's cap), or the fallback when it has none. */
+export function strings(
   v: unknown,
   fallback: readonly string[],
   max: number,
-): string[] =>
-  (Array.isArray(v) && v.length && v.every((s) => typeof s === "string")
-    ? v
-    : fallback
-  ).slice(0, max);
-
-/** A list of finite numbers, at most `max`, or the fallback. */
-export const numbers = (
-  v: unknown,
-  fallback: readonly number[],
-  max: number,
-): number[] =>
-  (Array.isArray(v) && v.length && v.every((n) => Number.isFinite(n))
-    ? (v as number[])
-    : fallback
-  ).slice(0, max);
+): string[] {
+  const ok = Array.isArray(v)
+    ? v.filter((s): s is string => typeof s === "string" && s.trim() !== "")
+    : [];
+  return (ok.length ? ok : fallback).slice(0, max);
+}
 
 export const clampTo = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));
@@ -57,20 +47,22 @@ export function staggerStarts(
   );
 }
 
-/** The callout's label centre: on the side of the point with more room, above it unless it is near the top. */
-export function calloutLabel(
-  x: number,
-  y: number,
-  area: ReturnType<typeof diagramArea>,
-  width: number,
-  height: number,
-) {
-  const px = x * width;
-  const py = y * height;
-  const dx = width * 0.22 * (px > width / 2 ? -1 : 1);
-  const dy = height * 0.11 * (py - height * 0.12 < area.top ? 1 : -1);
-  return {
-    x: clampTo(px + dx, area.left + width * 0.15, area.right - width * 0.15),
-    y: clampTo(py + dy, area.top, area.bottom),
-  };
-}
+/** A one-line label's font size: `size` when the text fits, else shrunk to fit, never below `min` of it (CSS then ellipsizes). */
+export const fitSize = (
+  textWidth: number,
+  maxWidth: number,
+  size: number,
+  min = 0.75,
+) =>
+  textWidth <= maxWidth
+    ? size
+    : Math.max(size * min, (size * maxWidth) / textWidth);
+
+/** Gap between `n` boxes along `span`: room for boxes of `box` each, kept between `lo` and `hi`. */
+export const boxGap = (
+  span: number,
+  n: number,
+  box: number,
+  lo: number,
+  hi: number,
+) => clampTo((span - n * box) / Math.max(1, n - 1), lo, hi);
