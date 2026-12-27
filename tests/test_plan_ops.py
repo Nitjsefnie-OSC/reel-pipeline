@@ -1,0 +1,89 @@
+import copy
+from typing import Any
+
+import pytest
+from test_plan import plan, shot  # pytest puts tests/ on sys.path
+
+from studio_api.plan_ops import PlanConflict, PlanOpError, apply_ops, plan_hash
+
+
+def base() -> dict[str, Any]:
+    p = plan(shots=[shot("s1"), shot("s2"), shot("s3")])
+    p["shots"][0]["layers"] = [{"block": "legacy.stat", "params": {"value": "48 h"}, "asset": "clip-1"}]
+    return p
+
+
+def run(p: dict[str, Any], *ops: dict[str, Any]) -> dict[str, Any]:
+    return apply_ops(p, list(ops), plan_hash(p))
+
+
+def test_set_changes_a_shot_field() -> None:
+    out = run(base(), {"op": "set", "shot": "s2", "field": "say", "value": "Still going."})
+    assert out["shots"][1]["say"] == "Still going."
+
+
+def test_set_switches_between_seconds_and_beats() -> None:
+    p = base()
+    p["music"] = {"bpm": 120}
+    out = run(p, {"op": "set", "shot": "s1", "field": "durBeats", "value": 4})
+    assert out["shots"][0]["durBeats"] == 4 and "durSec" not in out["shots"][0]
+
+
+def test_layer_operations() -> None:
+    out = run(
+        base(),
+        {"op": "setParam", "shot": "s1", "layer": 0, "key": "value", "value": "2 days"},
+        {"op": "setParam", "shot": "s1", "layer": 0, "key": "unit", "value": None},  # absent: no-op
+        {"op": "swapAsset", "shot": "s1", "layer": 0, "asset": "clip-2"},
+        {"op": "setBlock", "shot": "s1", "layer": 0, "block": "legacy.end-card"},
+    )
+    assert out["shots"][0]["layers"][0] == {
+        "block": "legacy.end-card",
+        "params": {"value": "2 days"},
+        "asset": "clip-2",
+    }
+    removed = run(out, {"op": "setParam", "shot": "s1", "layer": 0, "key": "value", "value": None})
+    assert removed["shots"][0]["layers"][0]["params"] == {}
+
+
+def test_move_insert_remove() -> None:
+    out = run(
+        base(),
+        {"op": "move", "shot": "s3", "to": 0},
+        {"op": "insert", "at": 1, "shot": shot("s4")},
+        {"op": "remove", "shot": "s2"},
+    )
+    assert [s["id"] for s in out["shots"]] == ["s3", "s4", "s1"]
+
+
+def test_the_input_plan_is_never_changed() -> None:
+    p = base()
+    before = copy.deepcopy(p)
+    run(p, {"op": "set", "shot": "s1", "field": "say", "value": "x"}, {"op": "remove", "shot": "s2"})
+    assert p == before
+
+
+def test_a_stale_hash_is_a_conflict() -> None:
+    p = base()
+    stale = plan_hash(p)
+    p["shots"][0]["say"] = "someone else's edit"
+    with pytest.raises(PlanConflict):
+        apply_ops(p, [{"op": "remove", "shot": "s2"}], stale)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"op": "set", "shot": "nope", "field": "say", "value": "x"},  # unknown shot
+        {"op": "setParam", "shot": "s1", "layer": 5, "key": "k", "value": 1},  # no such layer
+        {"op": "set", "shot": "s1", "field": "durSec", "value": -1},  # fails the schema
+        {"op": "insert", "at": 0, "shot": shot("s2")},  # duplicate id
+        {"op": "explode", "shot": "s1"},  # unknown op
+    ],
+)
+def test_a_bad_op_changes_nothing(bad: dict[str, Any]) -> None:
+    p = base()
+    good = {"op": "set", "shot": "s1", "field": "say", "value": "applied first"}
+    with pytest.raises(PlanOpError):
+        apply_ops(p, [good, bad], plan_hash(p))
+    assert p == base()
