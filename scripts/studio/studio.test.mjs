@@ -3619,3 +3619,138 @@ test("a revision that rewrites a line gets a new screen; an unchanged scene keep
   );
   assert.deepEqual(next.scenes[1].screen, { lines: ["Ship it."] });
 });
+
+import {
+  clipCacheReady,
+  clipFrames,
+  clipModelPath,
+  clipSize,
+  planBlenderClip,
+} from "./blender-clips.mjs";
+
+function blenderTempRoot() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "acme-blender-"));
+  fs.mkdirSync(path.join(root, "pipeline", "blender"), { recursive: true });
+  for (const f of ["parts_assemble.py", "kit3d.py", "assemble_plan.py"])
+    fs.writeFileSync(path.join(root, "pipeline", "blender", f), `# ${f}\n`);
+  fs.mkdirSync(path.join(root, "public", "library", "models"), {
+    recursive: true,
+  });
+  fs.writeFileSync(
+    path.join(root, "public", "library", "models", "gadget.glb"),
+    "glb-one",
+  );
+  return root;
+}
+
+test("product-assemble clips use the canvas size, frame range and cache key of the model, words, timing and scripts", () => {
+  const root = blenderTempRoot();
+  try {
+    const scene = {
+      type: "product-assemble",
+      src: "library/models/gadget.glb",
+      words: ["Snap. Click. Done."],
+      axis: "y",
+      seconds: 4.2,
+    };
+    assert.deepEqual(clipFrames(2), {
+      fps: 30,
+      first: 0,
+      last: 119,
+      seconds: 4,
+    });
+    assert.equal(clipFrames(4.2).last, 125);
+    assert.equal(clipSize("16:9"), "1920x1080");
+    assert.equal(clipSize("9:16"), "1080x1920");
+    // no aspect renders portrait, the same fallback as getCanvasDimensions() in src/theme.ts
+    assert.equal(clipSize(undefined), "1080x1920");
+    assert.equal(planBlenderClip(scene, { root }).size, "1080x1920");
+    assert.throws(() => clipFrames(0), /no resolved seconds/);
+    assert.throws(
+      () => clipModelPath("library/models/gadget.obj", root),
+      /\.glb/,
+    );
+    assert.throws(
+      () => clipModelPath("../secret.glb", root),
+      /stay under public/,
+    );
+    const base = planBlenderClip(scene, { root, aspect: "16:9" });
+    assert.match(base.clip, /^build\/blender\/[0-9a-f]{16}$/);
+    assert.equal(base.size, "1920x1080");
+    assert.equal(base.props.model, "model.glb");
+    assert.equal(base.props.seconds, 4.2);
+    assert.equal(base.scale, 100);
+    assert.equal(base.samples, 96);
+    const quick = planBlenderClip(scene, {
+      root,
+      aspect: "16:9",
+      quality: "quick",
+    });
+    assert.equal(quick.scale, 25);
+    assert.ok(quick.samples < base.samples);
+    assert.notEqual(quick.hash, base.hash);
+    assert.throws(
+      () => planBlenderClip(scene, { root, quality: "best" }),
+      /unknown clip quality/,
+    );
+    const changed = [
+      planBlenderClip(
+        { ...scene, words: ["Snap. Click.", "Done."] },
+        { root, aspect: "16:9" },
+      ).hash,
+      planBlenderClip({ ...scene, axis: "x" }, { root }).hash,
+      planBlenderClip({ ...scene, seconds: 5 }, { root }).hash,
+      planBlenderClip(scene, { root, aspect: "9:16" }).hash,
+    ];
+    for (const h of changed) assert.notEqual(h, base.hash);
+    fs.writeFileSync(
+      path.join(root, "public", "library", "models", "gadget.glb"),
+      "glb-two",
+    );
+    const newModel = planBlenderClip(scene, { root, aspect: "16:9" }).hash;
+    assert.notEqual(newModel, base.hash);
+    fs.writeFileSync(
+      path.join(root, "pipeline", "blender", "assemble_plan.py"),
+      "# edited\n",
+    );
+    assert.notEqual(
+      planBlenderClip(scene, { root, aspect: "16:9" }).hash,
+      newModel,
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a product-assemble clip cache is ready only when the manifest and every frame match", () => {
+  const root = blenderTempRoot();
+  try {
+    const scene = {
+      type: "product-assemble",
+      src: "library/models/gadget.glb",
+      seconds: 4,
+    };
+    const plan = planBlenderClip(scene, { root });
+    fs.mkdirSync(plan.dir, { recursive: true });
+    assert.equal(clipCacheReady(plan.dir, plan.manifestPath, plan), false);
+    const frames = {};
+    for (let i = plan.frames.first; i <= plan.frames.last; i++) {
+      const name = `${String(i).padStart(4, "0")}.png`;
+      fs.writeFileSync(path.join(plan.dir, name), "png");
+      frames[name] = 3;
+    }
+    const manifest = { version: 1, hash: plan.hash, ...plan.frames, frames };
+    fs.writeFileSync(plan.manifestPath, JSON.stringify(manifest));
+    assert.equal(clipCacheReady(plan.dir, plan.manifestPath, plan), true);
+    fs.writeFileSync(path.join(plan.dir, "0003.png"), "longer png");
+    assert.equal(clipCacheReady(plan.dir, plan.manifestPath, plan), false);
+    fs.writeFileSync(path.join(plan.dir, "0003.png"), "png");
+    fs.writeFileSync(
+      plan.manifestPath,
+      JSON.stringify({ ...manifest, hash: "other" }),
+    );
+    assert.equal(clipCacheReady(plan.dir, plan.manifestPath, plan), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
