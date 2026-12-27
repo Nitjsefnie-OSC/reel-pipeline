@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { projectDir } from "./project.mjs";
+import { withRetries, write } from "./write.mjs";
+
+test("write saves each answer where the next step reads it, retries a failed call and stops at done", async () => {
+  const slug = `_test-write-${process.pid}`;
+  const dir = path.join(projectDir(slug), "write");
+  const steps = [
+    {
+      step: "outline",
+      file: "outline.json",
+      attempt: 1,
+      system: "s",
+      prompt: "p",
+      schema: { type: "object" },
+    },
+    { done: true, plan: "plan.json", problems: [] },
+  ];
+  const calls = [];
+  let fail = 1;
+  try {
+    const done = await write(slug, {
+      brief: "why do we yawn?",
+      model: "stub",
+      next: (d) => {
+        assert.equal(d, dir);
+        return steps.shift();
+      },
+      ask: async (model, system, prompt, opts) => {
+        calls.push(opts.json);
+        if (fail-- > 0) throw new Error("Ollama crashed");
+        return '{"ok":1}';
+      },
+      sleep: async () => {},
+      log: () => {},
+    });
+    assert.equal(done.done, true);
+    assert.deepEqual(calls, [{ type: "object" }, { type: "object" }]); // the schema is Ollama's format
+    assert.equal(
+      fs.readFileSync(path.join(dir, "outline.json"), "utf8"),
+      '{"ok":1}',
+    );
+    assert.equal(
+      JSON.parse(fs.readFileSync(path.join(dir, "brief.json"), "utf8")).brief,
+      "why do we yawn?",
+    );
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true }); // the test's own scratch project
+  }
+});
+
+test("withRetries gives up after 3 tries and reports the last error", async () => {
+  let n = 0;
+  await assert.rejects(
+    withRetries(
+      async () => {
+        n++;
+        throw new Error(`down ${n}`);
+      },
+      { sleep: async () => {}, log: () => {} },
+    ),
+    /down 3/,
+  );
+  assert.equal(n, 3);
+});
+
+test("write stops on the writer's error (a step failed its checks 3 times)", async () => {
+  await assert.rejects(
+    write(`_test-write-err-${process.pid}`, {
+      brief: "x",
+      next: () => ({ error: "script: 3 answers failed" }),
+      log: () => {},
+    }),
+    /3 answers failed/,
+  );
+  fs.rmSync(projectDir(`_test-write-err-${process.pid}`), {
+    recursive: true,
+    force: true,
+  });
+});

@@ -135,7 +135,8 @@ async function stream(
         prompt,
         stream: true,
         think: false,
-        ...(json ? { format: "json" } : {}),
+        // json: true for any JSON, or a JSON schema object the answer must fit (Ollama's structured output)
+        ...(json ? { format: json === true ? "json" : json } : {}),
         options: { temperature, num_predict: numPredict, num_ctx: numCtx },
       }),
       signal: AbortSignal.timeout(timeoutMin * 60_000),
