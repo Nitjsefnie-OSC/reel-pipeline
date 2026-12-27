@@ -11,8 +11,6 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from pydantic import ValidationError
-
 from studio_api.models import Plan
 
 PLAN_VERSION = 1
@@ -26,7 +24,9 @@ class PlanVersionError(ValueError):
     pass
 
 
-def load_plan(data: dict[str, Any]) -> Plan:
+def load_plan(data: Any) -> Plan:
+    if not isinstance(data, dict):
+        raise PlanVersionError(f"plan.json must hold a JSON object (got {type(data).__name__})")
     version = data.get("schemaVersion", 1)
     if not isinstance(version, int) or version < 1:
         raise PlanVersionError(f"schemaVersion must be a whole number from 1 (got {version!r})")
@@ -84,7 +84,7 @@ def main(argv: list[str]) -> int:
         return 2
     try:
         plan = load_plan(json.loads(Path(argv[1]).read_text("utf8")))
-    except (OSError, json.JSONDecodeError, PlanVersionError, ValidationError) as e:
+    except (OSError, ValueError) as e:  # ValueError covers bad JSON, non-UTF-8, version and validation
         print(f"cannot read {argv[1]}: {e}")
         return 2  # unreadable; 1 means readable but with problems
     problems = plan_problems(plan)

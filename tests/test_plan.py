@@ -136,8 +136,10 @@ def test_check_command_exits_non_zero_on_problems(tmp_path: Path) -> None:
     out = subprocess.run([*run, str(bad)], capture_output=True, text=True)
     assert out.returncode == 1
     assert "no layers" in out.stdout
-    for broken in ("{not json", json.dumps(plan(schemaVersion=99)), json.dumps(plan(extra=1))):
+    for broken in ("{not json", "[]", "null", json.dumps(plan(schemaVersion=99)), json.dumps(plan(extra=1))):
         bad.write_text(broken, "utf8")
         out = subprocess.run([*run, str(bad)], capture_output=True, text=True)
         assert out.returncode == 2 and "cannot read" in out.stdout and "Traceback" not in out.stderr
+    bad.write_bytes(b"\xff\xfe{")  # not UTF-8
+    assert subprocess.run([*run, str(bad)], capture_output=True).returncode == 2
     assert subprocess.run([*run, str(tmp_path / "missing.json")], capture_output=True).returncode == 2
