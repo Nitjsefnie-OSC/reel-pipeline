@@ -12,7 +12,7 @@ import type { Plan, PlanFilmProps } from "./types";
 
 /** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order. */
 export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
-  const { width, height, fps } = useVideoConfig();
+  const { width, height } = useVideoConfig();
   const timing = planTiming(plan);
   return (
     <AbsoluteFill style={{ backgroundColor: "#0B0B0C" }}>
@@ -35,7 +35,6 @@ export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
                     durationInFrames={durationInFrames}
                     width={width}
                     height={height}
-                    fps={fps}
                     aspect={plan.format.aspect}
                   />
                 </AbsoluteFill>

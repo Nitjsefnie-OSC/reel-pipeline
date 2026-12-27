@@ -3,6 +3,7 @@ import { AbsoluteFill } from "remotion";
 import catalog from "../../scripts/studio/scene-catalog.json";
 import { BRANDING } from "../branding";
 import { ReelComposition } from "../Composition";
+import { REEL_FPS } from "../theme";
 import type { ResolvedScene } from "../types";
 import { legacyBlockIds, lookupBlock } from "./registry";
 import type { PlanAspect } from "./types";
@@ -15,7 +16,6 @@ export type BlockProps = {
   durationInFrames: number;
   width: number;
   height: number;
-  fps: number;
   aspect: PlanAspect;
 };
 
@@ -23,7 +23,8 @@ export type BlockProps = {
  * A storyboard scene (an imported `legacy.<scene>` layer: params hold the scene's fields, `screen` its content),
  * drawn by the Reel composition as a one-scene video in the studio's look: same backdrop, camera and scene component.
  * shortcut: no compose.mjs pass (asset renaming, example timing, footage, 3D model fields, polish), no header,
- * captions or voice; 1:1 and 4:5 get the 9:16 layout. Upgrade when plans render real projects (issue #339).
+ * captions, voice or sound effects; 1:1 and 4:5 get the 9:16 layout;
+ * scene animations are timed for 30 fps. Upgrade when plans render real projects (issue #339).
  */
 /** The studio's own top-level look for a fresh project (topLevel() in scripts/studio/compose.mjs), minus voice, music and brand. */
 const STUDIO_LOOK = {
@@ -38,17 +39,18 @@ const STUDIO_LOOK = {
   camera: "none",
   // eslint-disable-next-line @remotion/non-pure-animation -- the Reel's scene transition, not a CSS one
   transition: "none",
+  sfx: false, // a plan asks for its sound itself
 } as const;
 
 const LegacyBlock =
   (type: string): React.FC<BlockProps> =>
-  ({ params, say, durationInFrames, fps, aspect }) => {
+  ({ params, say, durationInFrames, aspect }) => {
     const screen = (params.screen ?? {}) as Record<string, unknown>;
     const scene = {
       ...screen,
       type,
       say,
-      seconds: durationInFrames / fps,
+      seconds: durationInFrames / REEL_FPS, // the Reel counts frames at REEL_FPS: same frame count as the shot
       audio: "",
     } as ResolvedScene;
     return (
