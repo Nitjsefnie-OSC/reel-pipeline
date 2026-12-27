@@ -84,14 +84,16 @@ export const BLOCKS: Readonly<Record<string, React.FC<BlockProps>>> =
     ]),
   );
 
-/** A block the registry doesn't know: a visible marker, never a crash. */
-const UnknownBlock: React.FC<{ readonly id: string }> = ({ id }) => {
-  warnOnce(`unknown block "${id}", showing a placeholder`);
+/** A block that can't be drawn: a visible marker with the reason, never a crash. */
+const Placeholder: React.FC<{ readonly text: string }> = ({ text }) => {
+  warnOnce(`${text}, showing a placeholder`);
   return (
     <AbsoluteFill
       style={{
         alignItems: "center",
         justifyContent: "center",
+        padding: 48,
+        textAlign: "center",
         background:
           "repeating-linear-gradient(45deg, #1C1C1E 0 24px, #2C2C2E 24px 48px)",
         color: "#FFFFFF",
@@ -99,15 +101,41 @@ const UnknownBlock: React.FC<{ readonly id: string }> = ({ id }) => {
         fontSize: 48,
       }}
     >
-      unknown block: {id}
+      {text}
     </AbsoluteFill>
   );
 };
+
+/** A block that throws while drawing (e.g. a legacy scene without the footage compose.mjs would add) shows a placeholder. */
+class BlockBoundary extends React.Component<
+  { readonly id: string; readonly children: React.ReactNode },
+  { error: string | null }
+> {
+  state = { error: null as string | null };
+  static getDerivedStateFromError(e: unknown) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+  render() {
+    return this.state.error === null ? (
+      this.props.children
+    ) : (
+      <Placeholder
+        text={`block ${this.props.id} failed: ${this.state.error}`}
+      />
+    );
+  }
+}
 
 export const Block: React.FC<BlockProps & { readonly id: string }> = ({
   id,
   ...props
 }) => {
   const Component = lookupBlock(BLOCKS, id);
-  return Component ? <Component {...props} /> : <UnknownBlock id={id} />;
+  return Component ? (
+    <BlockBoundary id={id}>
+      <Component {...props} />
+    </BlockBoundary>
+  ) : (
+    <Placeholder text={`unknown block: ${id}`} />
+  );
 };
