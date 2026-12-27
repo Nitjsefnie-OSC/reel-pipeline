@@ -141,6 +141,7 @@ class Plan(_File):
 
     schema_version: Literal[1] = 1  # files without one are v1; studio_api.plan migrates older versions
     project: str
+    drafted_by: str = ""  # who wrote it: a local model, a person, or "import" of a storyboard's drafter
     format: PlanFormat
     music: PlanMusic | None = None
     brand: str = ""

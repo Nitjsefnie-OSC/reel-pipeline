@@ -344,6 +344,11 @@
       "title": "Project",
       "type": "string"
     },
+    "draftedBy": {
+      "default": "",
+      "title": "Draftedby",
+      "type": "string"
+    },
     "format": {
       "$ref": "#/$defs/PlanFormat"
     },

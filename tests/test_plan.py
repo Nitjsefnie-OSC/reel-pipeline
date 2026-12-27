@@ -174,3 +174,73 @@ def test_check_command_exits_non_zero_on_problems(tmp_path: Path) -> None:
     bad.write_bytes(b"\xff\xfe{")  # not UTF-8
     assert subprocess.run([*run, str(bad)], capture_output=True).returncode == 2
     assert subprocess.run([*run, str(tmp_path / "missing.json")], capture_output=True).returncode == 2
+
+
+# --- import from storyboards (#335) ---
+
+FIXTURE = Path(__file__).parent / "fixtures" / "tally-demo" / "storyboard.json"
+
+
+def test_every_catalog_scene_is_a_legacy_block() -> None:
+    from studio_api.blocks import BLOCKS
+
+    catalog = json.loads((Path(__file__).parents[1] / "scripts/studio/scene-catalog.json").read_text("utf8"))
+    assert {f"legacy.{s['id']}" for s in catalog["scenes"]} | {"legacy.new"} <= set(BLOCKS)
+
+
+def test_unknown_blocks_are_reported() -> None:
+    p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "legacy.nope"}])]))
+    assert plan_problems(p) == ['s1: unknown block "legacy.nope"']
+
+
+def test_the_studio_speech_rate_matches_node() -> None:
+    from studio_api.blocks import SCENE_MIN_SEC
+    from studio_api.plan_import import WORDS_PER_SEC
+
+    copy = (Path(__file__).parents[1] / "scripts/studio/copy.mjs").read_text("utf8")
+    assert f"export const WORDS_PER_SEC = {WORDS_PER_SEC};" in copy
+    assert f"export const SCENE_MIN_SEC = {SCENE_MIN_SEC};" in copy
+
+
+def test_scene_length_follows_the_studio_rule() -> None:
+    from studio_api.blocks import MIN_SEC
+    from studio_api.plan_import import scene_seconds
+
+    assert scene_seconds("one two", "end-card") == round(MIN_SEC["end-card"] + 0.2, 2)  # short: the minimum
+    assert scene_seconds(" ".join(["word"] * 20), "end-card") == 8.0  # 20 words at 2.5/s
+    assert scene_seconds("hi", "nope") == 3.2  # no catalog minimum: SCENE_MIN_SEC + 0.2
+
+
+def test_a_storyboard_round_trips_with_the_same_hash() -> None:
+    from studio_api.models import storyboard_hash
+    from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    p = storyboard_to_plan(sb, aspect="16:9")
+    loaded = load_plan(p)  # a valid plan
+    assert [s.layers[0].block for s in loaded.shots] == [f"legacy.{s['scene']}" for s in sb["scenes"]]
+    assert all(s.dur_sec and s.dur_sec > 0 for s in loaded.shots)
+    assert storyboard_hash(plan_to_storyboard(p)) == storyboard_hash(sb)
+
+
+def test_an_edited_voice_line_reaches_the_storyboard() -> None:
+    from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    p = storyboard_to_plan(sb, aspect="9:16")
+    p["shots"][0]["say"] = "New line."
+    p["shots"][0]["layers"][0]["block"] = "legacy.stat"
+    scene = plan_to_storyboard(p)["scenes"][0]
+    assert scene["say"] == "New line." and scene["scene"] == "stat"  # the block name is the scene type
+
+
+def test_import_writes_plan_json_and_never_overwrites(tmp_path: Path) -> None:
+    sb = tmp_path / "storyboard.json"
+    sb.write_text(FIXTURE.read_text("utf8"), "utf8")
+    run = [sys.executable, "-m", "studio_api.plan", "import", str(sb)]
+    assert subprocess.run(run, capture_output=True).returncode == 0
+    first = (tmp_path / "plan.json").read_text("utf8")
+    load_plan(json.loads(first))
+    again = subprocess.run(run, capture_output=True, text=True)
+    assert again.returncode == 2 and "exists" in again.stdout
+    assert (tmp_path / "plan.json").read_text("utf8") == first

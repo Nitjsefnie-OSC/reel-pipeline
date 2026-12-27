@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from studio_api.blocks import BLOCKS
 from studio_api.models import Plan
 
 PLAN_VERSION = 1
@@ -61,6 +62,7 @@ def plan_problems(plan: Plan) -> list[str]:
         seen.add(s.id)
         if not s.layers:
             problems.append(f"{s.id}: no layers")
+        problems += [f'{s.id}: unknown block "{x.block}"' for x in s.layers if x.block not in BLOCKS]
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append(f"{s.id}: give exactly one of durSec or durBeats")
             continue
@@ -79,7 +81,24 @@ def plan_problems(plan: Plan) -> list[str]:
     return problems
 
 
+def import_storyboard(path: Path, aspect: str) -> int:
+    from studio_api.plan_import import storyboard_to_plan
+
+    out = path.with_name("plan.json")
+    if out.exists():
+        print(f"{out} exists: not overwritten")
+        return 2
+    data = storyboard_to_plan(json.loads(path.read_text("utf8")), aspect)
+    load_plan(data)  # refuse to write a plan that does not validate
+    with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
+        f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    print(out)
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if len(argv) in (2, 3) and argv[0] == "import":
+        return import_storyboard(Path(argv[1]), argv[2] if len(argv) == 3 else "9:16")
     if len(argv) != 2 or argv[0] != "check":
         print(__doc__)
         return 2

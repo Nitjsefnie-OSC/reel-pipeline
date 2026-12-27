@@ -1,0 +1,75 @@
+"""Storyboard <-> plan. The round trip is lossless: same storyboard hash, so an approval stays valid.
+
+A storyboard scene becomes one shot with one `legacy.<scene>` layer. The shot keeps what a plan edits
+(the voice line, what it proves, its beat); the layer's params keep every other scene key as the file had it.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
+
+WORDS_PER_SEC = 2.5  # as scripts/studio/copy.mjs (a test keeps them equal)
+SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives in the block name
+
+
+def scene_seconds(say: str, scene: str) -> float:
+    """The studio's estimate (compose.mjs sceneSeconds): speech, raised to the scene's minimum + 0.2 s."""
+    # shortcut: ignores per-example pauses; P1 replaces it with the measured voice length.
+    speech = len(re.findall(r"[A-Za-z0-9'\u2019]+", say)) / WORDS_PER_SEC  # words() in copy.mjs
+    return round(max(speech, MIN_SEC.get(scene, SCENE_MIN_SEC) + 0.2), 2)
+
+
+def storyboard_to_plan(sb: dict[str, Any], aspect: str) -> dict[str, Any]:
+    shots = []
+    for s in sb["scenes"]:
+        params = {k: v for k, v in s.items() if k not in ("id", "scene", *SHOT_KEYS)}
+        shot = {
+            "id": str(s["id"]),
+            "say": s["say"],
+            "proves": s["proves"],
+            "durSec": scene_seconds(s["say"], s["scene"]),
+            "layers": [{"block": f"legacy.{s['scene']}", "params": params}],
+        }
+        if "beat" in s:
+            shot["beat"] = s["beat"]
+        shots.append(shot)
+    return {
+        "schemaVersion": 1,
+        "project": sb["project"],
+        "draftedBy": sb["draftedBy"],
+        "format": {"aspect": aspect},
+        "findings": sb["findings"],
+        "story": sb["story"],
+        "shots": shots,
+        "openQuestions": sb["openQuestions"],
+    }
+
+
+def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
+    scenes = []
+    for shot in plan["shots"]:
+        legacy = shot["layers"][0]
+        if not legacy["block"].startswith("legacy."):
+            raise ValueError(f"shot {shot['id']} is not a storyboard scene ({legacy['block']})")
+        scene = {
+            "id": int(shot["id"]),
+            "say": shot["say"],
+            "proves": shot["proves"],
+            "scene": legacy["block"].removeprefix("legacy."),
+            **legacy["params"],
+        }
+        if "beat" in shot:
+            scene["beat"] = shot["beat"]
+        scenes.append(scene)
+    return {
+        "version": 1,
+        "project": plan["project"],
+        "draftedBy": plan["draftedBy"],
+        "findings": plan["findings"],
+        "story": plan["story"],
+        "scenes": scenes,
+        "openQuestions": plan["openQuestions"],
+    }
