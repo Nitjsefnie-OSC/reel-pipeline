@@ -1,0 +1,359 @@
+"""The local writer: a brief becomes plan.json in small schema-constrained steps (dynamic studio plan, 4).
+
+A small model copes with one small question at a time: outline -> script -> sequence choice -> slot fill.
+Code does the mechanics (variant pick, timing, ids, checks); the model only chooses and words.
+Every step's answer is a file in the project's write/ folder, so a crashed run resumes at the first missing
+step (critique 2, C6). A caller (the `studio write` command) asks the model; this module says what next:
+
+    python -m studio_api.write next <write dir>    one JSON line: the next request, {"done"} or {"error"}
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
+
+from studio_api.blocks import SCENES
+from studio_api.plan import _publish, load_plan, plan_problems
+from studio_api.plan_import import ASPECTS, WORDS_PER_SEC
+from studio_api.sequences import SEQUENCES, expand, pick_variant
+
+TRIES = 3  # answers that fail their schema before the run stops
+HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
+Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
+
+
+class _Step(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Brief(_Step):
+    brief: str = Field(min_length=1)
+    aspect: Literal["9:16", "16:9", "1:1", "4:5"] = "9:16"
+    seconds: float | None = None
+    seed: str = ""
+    model: str = ""
+
+
+class Beat(_Step):
+    role: Role
+    idea: str = Field(max_length=200)
+
+
+class Outline(_Step):
+    core_promise: str = Field(max_length=100)  # the one line the video is built around
+    audience: str
+    problem: str
+    hook: str
+    tone: str
+    cta: str
+    target_sec: int = Field(ge=8, le=180)
+    beats: list[Beat] = Field(min_length=3, max_length=6)
+
+
+class Script(_Step):
+    lines: list[str]  # one spoken line per beat; the count is set per run in the schema
+
+
+STEP_MODELS: dict[str, type[_Step]] = {"outline": Outline, "script": Script}
+
+
+def _inline(schema: dict[str, Any]) -> dict[str, Any]:
+    """The schema with its $defs inlined: Ollama turns it into a grammar, one plain schema is safest."""
+    defs = schema.pop("$defs", {})
+
+    def sub(node: Any) -> Any:
+        if isinstance(node, dict):
+            if "$ref" in node:
+                return sub(defs[node["$ref"].rsplit("/", 1)[1]])
+            return {k: sub(v) for k, v in node.items() if k != "title"}
+        return [sub(v) for v in node] if isinstance(node, list) else node
+
+    out: dict[str, Any] = sub(schema)
+    return out
+
+
+def schema_of(model: type[_Step]) -> dict[str, Any]:
+    return _inline(model.model_json_schema())
+
+
+def _obj(props: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
+
+
+SHOWS = _obj({"shows": {"type": "string", "maxLength": 220}})
+
+
+def _research(project: Path) -> str:
+    """The project's research text, as loadSources in scripts/studio/project.mjs reads it."""
+    folder = project / "research"
+    try:
+        sources = json.loads((folder / "index.json").read_text("utf8")).get("sources", [])
+    except (OSError, ValueError):
+        return ""
+    files = [folder / (s["file"] if s.get("kind") == "user" else f"{s['dir']}/text.txt") for s in sources]
+    return "\n".join(f.read_text("utf8") for f in files if f.is_file())
+
+
+def _recent(project: Path) -> list[str]:
+    """Sequence variants in the other projects' newest plans (no history file: the plans are the history)."""
+    plans = sorted(
+        (p for p in project.parent.glob("*/plan.json") if p.parent != project),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )[:HISTORY]
+    out: list[str] = []
+    for p in plans:
+        try:
+            out += [s.get("sequence", "") for s in json.loads(p.read_text("utf8")).get("shots", [])]
+        except (OSError, ValueError, AttributeError):
+            continue  # an unreadable plan has no history to give
+    return [s for s in out if s]
+
+
+RULES = (
+    "You write short social videos. Plain words, one idea per line. Never invent numbers, names or "
+    "facts: use only what the brief and facts say; with no facts given, stay qualitative."
+)
+
+
+class _Run:
+    """One write/ folder: reads the finished steps, and says what to ask next."""
+
+    def __init__(self, folder: Path) -> None:
+        self.dir = folder
+        self.brief = Brief.model_validate_json((folder / "brief.json").read_text("utf8"))
+        self.facts = f"{self.brief.brief}\n{_research(folder.parent)}"
+
+    def read(self, step: str, check: Any) -> tuple[Any, dict[str, Any] | None]:
+        """(the step's checked answer or None, the request to make when there is none)."""
+        f = self.dir / f"{step}.json"
+        bad = sorted(self.dir.glob(f"{step}.bad-*.json"))
+        error = ""
+        if f.exists():
+            try:
+                return check(json.loads(f.read_text("utf8"))), None
+            except (ValueError, KeyError, TypeError) as e:  # pydantic's ValidationError is a ValueError
+                error = str(e)[:600]
+                bad.append(f.rename(self.dir / f"{step}.bad-{len(bad) + 1}.json"))  # kept, never deleted
+        if len(bad) >= TRIES:
+            return None, {"error": f"{step}: {len(bad)} answers failed their checks; last: {error}"}
+        return None, {"attempt": len(bad) + 1, "error_before": error}
+
+    def request(
+        self, step: str, retry: dict[str, Any], prompt: str, schema: dict[str, Any]
+    ) -> dict[str, Any]:
+        if "error" in retry:
+            return retry
+        if retry["error_before"]:
+            prompt += (
+                f"\n\nYour last answer was rejected: {retry['error_before']}\nAnswer again, fixing that."
+            )
+        return {
+            "step": step,
+            "file": f"{step}.json",
+            "attempt": retry["attempt"],
+            "system": RULES,
+            "prompt": prompt,
+            "schema": schema,
+        }
+
+
+def next_step(folder: Path) -> dict[str, Any]:
+    """The next model request for this write/ folder, or {"done": True, ...} once plan.json is written."""
+    try:
+        run = _Run(folder)
+    except (OSError, ValidationError) as e:
+        return {"error": f"no usable brief.json in {folder}: {e}"}
+    seconds = run.brief.seconds
+
+    outline, retry = run.read("outline", Outline.model_validate)
+    if retry is not None:
+        length = f"{seconds:g} seconds" if seconds else "15-60 seconds"
+        return run.request(
+            "outline",
+            retry,
+            f"Brief: {run.facts.strip()}\n\nPlan the video ({length}). core_promise: the ONE thing the "
+            "viewer must remember, at most 12 words. beats: 3-6 story beats in order, the first a hook, the "
+            "last a close that repeats the promise; proof beats show why it is true, payoff what one gains.",
+            schema_of(Outline),
+        )
+    target = float(seconds or outline.target_sec)
+    n = len(outline.beats)
+
+    def check_script(data: Any) -> Script:
+        s = Script.model_validate(data)
+        if len(s.lines) != n:
+            raise ValueError(f"give exactly {n} lines, one per beat (got {len(s.lines)})")
+        return s
+
+    script, retry = run.read("script", check_script)
+    if retry is not None:
+        beats = "\n".join(f"{i + 1}. {b.role}: {b.idea}" for i, b in enumerate(outline.beats))
+        schema = schema_of(Script)
+        schema["properties"]["lines"] |= {"minItems": n, "maxItems": n}
+        return run.request(
+            "script",
+            retry,
+            f"Brief: {run.facts.strip()}\nCore promise: {outline.core_promise}\nBeats:\n{beats}\n\n"
+            f"Write {n} spoken lines, one per beat, about {round(target * WORDS_PER_SEC)} words in all "
+            f"({WORDS_PER_SEC} words a second for {target:g} s). The last line says the core promise "
+            "word for word.",
+            schema,
+        )
+
+    fits = [[k for k, s in SEQUENCES.items() if b.role in s.fits] or list(SEQUENCES) for b in outline.beats]
+
+    def check_choice(data: Any) -> list[str]:
+        picks = [data[f"beat{i + 1}"] for i in range(n)]
+        wrong = [p for p, ok in zip(picks, fits, strict=True) if p not in ok]
+        if wrong:
+            raise ValueError(f"not a listed sequence: {wrong}")
+        return picks
+
+    picks, retry = run.read("choose", check_choice)
+    if retry is not None:
+        menu = "\n".join(
+            f"beat{i + 1} ({b.role}: {line}):\n"
+            + "\n".join(f"  - {k}: {SEQUENCES[k].title}" for k in fits[i])
+            for i, (b, line) in enumerate(zip(outline.beats, script.lines, strict=True))
+        )
+        return run.request(
+            "choose",
+            retry,
+            f"Pick the sequence that best shows each beat.\n{menu}",
+            _obj({f"beat{i + 1}": {"type": "string", "enum": fits[i]} for i in range(n)}),
+        )
+
+    variants = _variants(run, picks)
+    slots = [
+        (f"{i + 1}.{s.slot}", i, s)
+        for i, (seq, var) in enumerate(variants)
+        for v in SEQUENCES[seq].variants
+        if v.id == var
+        for s in v.shots
+    ]
+
+    def check_slots(data: Any) -> dict[str, str]:
+        return {k: str(data[k]["shows"]) for k, _, _ in slots}
+
+    shows, retry = run.read("slots", check_slots)
+    if retry is not None:
+        lines = "\n".join(
+            f"{k}: beat {i + 1} ({outline.beats[i].idea}), voice {script.lines[i]!r}. The shot's layout: "
+            f"{SCENES.get(s.block.removeprefix('legacy.'), {}).get('shows', '')}"
+            for k, i, s in slots
+        )
+        return run.request(
+            "slots",
+            retry,
+            f"Video: {run.brief.brief}\nFor each shot, write `shows`: one sentence of what the viewer sees, "
+            "about THIS video's topic. The layout says only how the shot moves; fill it with this topic's "
+            'things, never the layout\'s example words. Put the on-screen words in double quotes ("..."), '
+            "at most 6 words, adding to the voice line, never repeating it.\n" + lines,
+            _obj({k: SHOWS for k, _, _ in slots}),
+        )
+
+    plan, problems = _assemble(run, outline, script.lines, variants, shows, target)
+    return _publish_plan(folder, plan, problems)
+
+
+def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
+    """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does."""
+    f = run.dir / "variants.json"
+    if f.exists():
+        return [(a, b) for a, b in json.loads(f.read_text("utf8"))]
+    recent = _recent(run.dir.parent)
+    out: list[tuple[str, str]] = []
+    for seq in picks:
+        var = pick_variant(SEQUENCES[seq], run.brief.seed or run.dir.parent.name, recent)
+        recent.append(f"{seq}/{var}")  # the same sequence twice in one video gets another variant
+        out.append((seq, var))
+    f.write_text(json.dumps(out), "utf8")
+    return out
+
+
+def _assemble(
+    run: _Run,
+    outline: Outline,
+    lines: list[str],
+    variants: list[tuple[str, str]],
+    shows: dict[str, str],
+    target: float,
+) -> tuple[dict[str, Any], list[str]]:
+    shots: list[dict[str, Any]] = []
+    for i, (seq, var) in enumerate(variants):
+        title = SEQUENCES[seq].title
+        slots: dict[str, dict[str, JsonValue]] = {
+            s.slot: {"shows": shows[f"{i + 1}.{s.slot}"], "fit": title, "newSceneNeed": ""}
+            for v in SEQUENCES[seq].variants
+            if v.id == var
+            for s in v.shots
+        }  # shortcut: legacy-block params only; new blocks (type.kinetic, ...) need their own slot fields
+        part = expand(seq, var, slots)
+        part[0]["say"] = lines[i]
+        for s in part:
+            s |= {"beat": outline.beats[i].role, "proves": outline.beats[i].idea}
+        shots += part
+    for n, s in enumerate(shots):
+        s["id"] = str(n + 1)  # numeric, so the plan also exports to a storyboard
+    beats = sum(s["durBeats"] for s in shots)
+    bpm = round(beats * 60 / target, 2)  # timing is code: the sequences' beats fill the target exactly
+    plan = {
+        "schemaVersion": 1,
+        "project": run.dir.parent.name,
+        "draftedBy": run.brief.model,
+        "format": {"aspect": run.brief.aspect if run.brief.aspect in ASPECTS else "9:16"},
+        "music": {"bpm": bpm},
+        "findings": {
+            "oneLiner": outline.core_promise,
+            "audience": outline.audience,
+            "problem": outline.problem,
+            "features": [],
+            "proofPoints": [],
+            "tone": outline.tone,
+        },
+        "story": {
+            "corePromise": outline.core_promise,
+            "message": outline.core_promise,
+            "hook": outline.hook,
+            "arc": [f"{b.role}: {b.idea}" for b in outline.beats],
+            "cta": outline.cta,
+            "format": run.brief.aspect,
+            "targetSec": target,
+            "styleNotes": run.brief.brief,
+        },
+        "shots": shots,
+        "openQuestions": [],
+    }
+    problems = plan_problems(load_plan(plan))
+    return plan, problems
+
+
+def _publish_plan(folder: Path, plan: dict[str, Any], problems: list[str]) -> dict[str, Any]:
+    """plan.json beside write/, or plan-<time>.json when one exists (never written over)."""
+    plan["openQuestions"] += [f"plan check: {p}" for p in problems]
+    text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
+    out = folder.parent / "plan.json"
+    if out.exists():
+        out = out.with_name(f"plan-{datetime.now(UTC):%Y%m%d-%H%M%S}.json")
+    _publish(out, text)
+    return {"done": True, "plan": str(out), "problems": problems}
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2 or argv[0] != "next":
+        print(__doc__)
+        return 2
+    out = next_step(Path(argv[1]))
+    print(json.dumps(out, ensure_ascii=False))
+    return 1 if "error" in out else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
