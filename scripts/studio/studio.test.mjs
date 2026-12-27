@@ -3683,10 +3683,10 @@ import {
   clipModelPath,
   clipSize,
   ensureBlenderClip,
-  missingBlenderMessage,
   planBlenderClip,
   renderBlenderClips,
 } from "./blender-clips.mjs";
+import { missingBlenderMessage } from "../motion/blender.mjs";
 import { ROOT } from "./project.mjs";
 
 function blenderTempRoot() {

@@ -2,11 +2,8 @@
  * Plan the product-assemble scenes' Blender clips (pipeline/blender/parts_assemble.py): the frame range,
  * the canvas size, and a cache key over the model, words, axis, timing, canvas, quality and pipeline
  * scripts, so a clip renders once and its numbered PNG frames are reused while those stay the same.
- * The CLI renders the missing clips and patches the resolved script with clip, fps, first and last:
- *
- *   node scripts/studio/blender-clips.mjs [--resolved public/build/video.resolved.json] [--quality full|draft|quick]
- *
- * A cache hit never needs Blender. A miss needs a local Blender 4.2+ (BLENDER_PATH or an installed one).
+ * CLI (--resolved FILE, --quality full|draft|quick): render missing clips (Blender 4.2+; a cache hit needs
+ * none) and patch the resolved script with clip, fps, first and last.
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -17,6 +14,7 @@ import { parseArgs } from "node:util";
 import {
   blenderArgs,
   findBlender,
+  missingBlenderMessage,
   missingFrames,
   parseShot,
   verdict,
@@ -212,13 +210,6 @@ export function clipCacheReady(dir, manifestPath, { hash, frames }) {
   return true;
 }
 
-/** The same words scripts/motion/blender.mjs prints when Blender is missing. */
-export function missingBlenderMessage(env = process.env) {
-  return env.BLENDER_PATH
-    ? `BLENDER_PATH must be the full path of Blender's program file; not found: ${env.BLENDER_PATH}`
-    : "Blender not found. Install it (free, blender.org) or set BLENDER_PATH to its program file.";
-}
-
 function clearOrphanFrames(dir) {
   // Blender refuses a folder with PNGs but no shot.json (another version); clear that half-state.
   for (const name of fs.readdirSync(dir)) {
@@ -282,14 +273,9 @@ export function ensureBlenderClip(
 
   fs.mkdirSync(plan.dir, { recursive: true });
   fs.copyFileSync(plan.modelPath, path.join(plan.dir, "model.glb"));
-  const propsPath = plan.propsPath;
-  const tmpProps = `${propsPath}.tmp`;
-  fs.writeFileSync(
-    tmpProps,
-    `${JSON.stringify(plan.props, null, 2)}\n`,
-    "utf8",
-  );
-  fs.renameSync(tmpProps, propsPath);
+  const { propsPath } = plan;
+  fs.writeFileSync(`${propsPath}.tmp`, JSON.stringify(plan.props, null, 2));
+  fs.renameSync(`${propsPath}.tmp`, propsPath);
 
   if (!fs.existsSync(path.join(plan.dir, "shot.json")))
     clearOrphanFrames(plan.dir);

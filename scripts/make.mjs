@@ -93,8 +93,7 @@ if (!opts.noVoice) {
   ]);
 }
 
-// product-assemble scenes play Blender-rendered frames: render them once (or reuse the cache) and
-// patch the resolved script with clip/fps/first/last before the render.
+// product-assemble scenes play Blender frames: render them once (cached; smaller for --quick/--draft).
 const resolvedScript = JSON.parse(readFileSync(resolved, "utf8"));
 if ((resolvedScript.scenes || []).some((s) => s?.type === "product-assemble")) {
   run(
@@ -104,11 +103,10 @@ if ((resolvedScript.scenes || []).some((s) => s?.type === "product-assemble")) {
       join(ROOT, "scripts/studio/blender-clips.mjs"),
       "--resolved",
       resolved,
-      // --quick / --draft render the 3D clip at the same smaller scale, with fewer samples
       "--quality",
       opts.quick ? "quick" : opts.draft ? "draft" : "full",
     ],
-    "3D product clip render failed: see the lines above (Blender is free at blender.org; set BLENDER_PATH if it is installed elsewhere).",
+    "3D product clip render failed: see the lines above.",
   );
 }
 

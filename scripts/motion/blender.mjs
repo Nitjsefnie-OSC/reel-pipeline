@@ -69,6 +69,12 @@ export function findBlender({
   );
 }
 
+export function missingBlenderMessage(env = process.env) {
+  return env.BLENDER_PATH
+    ? `BLENDER_PATH must be the full path of Blender's program file; not found: ${env.BLENDER_PATH}`
+    : "Blender not found. Install it (free, blender.org) or set BLENDER_PATH to its program file.";
+}
+
 /** Command line → shot settings. Throws a readable error on anything it doesn't understand. */
 export function parseShot(argv) {
   const { values: v, positionals } = parseArgs({
@@ -162,11 +168,7 @@ async function main() {
   }
   const blender = findBlender();
   if (!blender) {
-    console.error(
-      process.env.BLENDER_PATH
-        ? `BLENDER_PATH must be the full path of Blender's program file; not found: ${process.env.BLENDER_PATH}`
-        : "Blender not found. Install it (free, blender.org) or set BLENDER_PATH to its program file.",
-    );
+    console.error(missingBlenderMessage());
     process.exit(2);
   }
   let stopped = false; // Ctrl-C reaches Blender too, which then exits like after any error
