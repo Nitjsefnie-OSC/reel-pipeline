@@ -1,0 +1,118 @@
+// The 2D character rig (src/plan/char2d/rig.ts): pose tweens, skeleton, param validation.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  EXPRESSIONS,
+  POSES,
+  TWEEN_SEC,
+  charParams,
+  easeOutBack,
+  poseAt,
+  skeleton,
+} from "../../src/plan/char2d/rig.ts";
+
+test("the pose list holds the ten poses the plan blocks promise", () => {
+  for (const p of [
+    "stand",
+    "walk",
+    "point",
+    "think",
+    "wave",
+    "sit",
+    "shrug",
+    "celebrate",
+    "sad",
+    "talk",
+  ])
+    assert.ok(POSES.includes(p), p);
+  assert.deepEqual(
+    [...EXPRESSIONS],
+    ["neutral", "happy", "sad", "surprised", "angry"],
+  );
+});
+
+test("ease starts at 0, ends at 1 and overshoots a little on the way", () => {
+  assert.equal(easeOutBack(0), 0);
+  assert.ok(Math.abs(easeOutBack(1) - 1) < 1e-9);
+  const peak = Math.max(...[0.6, 0.7, 0.8, 0.9].map(easeOutBack));
+  assert.ok(peak > 1 && peak < 1.15, `peak ${peak}`);
+});
+
+test("no keys: the base pose; a key tweens from the previous pose over TWEEN_SEC", () => {
+  const stand = poseAt("stand", [], 1).angles;
+  const point = poseAt("point", [], 5).angles;
+  const keys = [{ at: 1, pose: "point" }];
+  assert.deepEqual(poseAt("stand", keys, 0.5).angles, stand);
+  assert.equal(poseAt("stand", keys, 1).weight, 0);
+  assert.deepEqual(poseAt("stand", keys, 1).angles, stand);
+  const mid = poseAt("stand", keys, 1 + TWEEN_SEC / 2);
+  assert.ok(mid.weight > 0 && mid.weight < 1.15);
+  assert.ok(mid.angles[2] > stand[2] && mid.angles[2] < point[2] + 15); // the arm is on its way up
+  assert.deepEqual(poseAt("stand", keys, 1 + TWEEN_SEC).angles, point);
+  assert.equal(poseAt("stand", keys, 3).pose, "point");
+});
+
+test("several keys: each starts from the one before it", () => {
+  const keys = [
+    { at: 1, pose: "point" },
+    { at: 2, pose: "shrug" },
+  ];
+  const r = poseAt("stand", keys, 2);
+  assert.equal(r.pose, "shrug");
+  assert.deepEqual(r.angles, poseAt("point", [], 2).angles);
+});
+
+test("cycles move: walk and wave change over time, stand does not", () => {
+  const at = (p, t) => poseAt(p, [], t).angles;
+  assert.notDeepEqual(at("walk", 0.2), at("walk", 0.7));
+  assert.notDeepEqual(at("wave", 0.1), at("wave", 0.3));
+  assert.deepEqual(at("stand", 0.1), at("stand", 0.9));
+});
+
+test("skeleton: feet on the ground, head on top, sitting is lower than standing", () => {
+  for (const p of POSES) {
+    const s = skeleton(poseAt(p, [], 0.3).angles, 25);
+    const low = Math.max(s.footF.y, s.footB.y, s.kneeF.y, s.kneeB.y);
+    assert.ok(low <= 1e-9 && low > -15, `${p} stands on y=0 (lowest ${low})`);
+    assert.ok(s.head.y < s.neck.y && s.neck.y < s.hip.y, `${p} is upright`);
+  }
+  const stand = skeleton(poseAt("stand", [], 0).angles, 25);
+  const sit = skeleton(poseAt("sit", [], 0).angles, 25);
+  assert.ok(stand.head.y < -160 && stand.head.y > -200, `${stand.head.y}`);
+  assert.ok(sit.hip.y > stand.hip.y + 40);
+  assert.throws(() => skeleton([0, 0], 25), /11 angles/);
+});
+
+test("params: unknown values fall back, numbers clamp, keys are cleaned and sorted", () => {
+  const c = charParams({
+    pose: "dab",
+    expression: "smug",
+    facing: "up",
+    x: 9,
+    scale: -1,
+    talking: "yes",
+    headwear: "crown",
+    poses: [
+      { at: 3, pose: "wave" },
+      { at: 1, pose: "point" },
+      { at: 2, pose: "fly" },
+      { at: "4", pose: "sit" },
+      null,
+      { at: -1, pose: "sad" },
+    ],
+  });
+  assert.equal(c.pose, "stand");
+  assert.equal(c.expression, "neutral");
+  assert.equal(c.facing, "right");
+  assert.equal(c.x, 1.5);
+  assert.equal(c.scale, 0.05);
+  assert.equal(c.talking, false);
+  assert.equal(c.headwear, "none");
+  assert.deepEqual(c.poses, [
+    { at: 0, pose: "sad" },
+    { at: 1, pose: "point" },
+    { at: 3, pose: "wave" },
+  ]);
+  assert.deepEqual(charParams({}).poses, []);
+  assert.equal(charParams({ poses: "walk" }).poses.length, 0);
+});

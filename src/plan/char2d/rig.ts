@@ -1,0 +1,230 @@
+/**
+ * The 2D character rig: poses as joint angles, tweens between them, and the skeleton they give.
+ * No React or Remotion imports, so `node --test` runs it (scripts/plan/char2d.test.mjs).
+ *
+ * Units: a standing figure is about 200 tall, feet on y = 0, y down, facing right (+x); the block mirrors for left.
+ * Angles in degrees: 0 points straight down, positive turns toward the facing side.
+ */
+
+export const POSES = [
+  "stand",
+  "walk",
+  "point",
+  "think",
+  "wave",
+  "sit",
+  "shrug",
+  "celebrate",
+  "sad",
+  "talk",
+] as const;
+export type PoseName = (typeof POSES)[number];
+
+export const EXPRESSIONS = [
+  "neutral",
+  "happy",
+  "sad",
+  "surprised",
+  "angry",
+] as const;
+export type Expression = (typeof EXPRESSIONS)[number];
+
+/** lean, head, front arm (shoulder, elbow), back arm, front leg (hip, knee), back leg, lift (jump height). */
+export type Angles = readonly number[];
+const N = 11;
+
+// prettier-ignore
+const BASE: Record<PoseName, Angles> = {
+  //        lean head  aFs  aFe  aBs  aBe  lFh  lFk  lBh  lBk lift
+  stand:     [0,   0,   14,   4, -14,  -4,   7,   0,  -7,   0,  0],
+  walk:      [3,   0,    0,   8,   0,   8,   0,  -6,   0,  -6,  0],
+  point:     [4,   6,   92,  -4, -12,  -4,   9,   0,  -6,   0,  0],
+  think:     [0,  10,   70, 159, -14,  -4,   6,   0,  -6,   0,  0],
+  wave:      [0,  -4,  115,  55, -14,  -4,   7,   0,  -7,   0,  0],
+  sit:       [0,   0,   38,  14, -38, -14,  78,-140, -78, 140,  0],
+  shrug:     [0,  10,   48,  72, -48, -72,   7,   0,  -7,   0,  0],
+  celebrate: [0,  -8,  125,  10,-125, -10,  14,   0, -14,   0,  0],
+  sad:       [6,  14,    5,   2,  -5,  -2,   5,   0,  -5,   0,  0],
+  talk:      [2,   4,   34,  48, -14,  -4,   7,   0,  -7,   0,  0],
+};
+
+const TAU = Math.PI * 2;
+/** Moves that never stop while the pose holds (walk cycle, waving hand), added to the pose's angles. */
+const CYCLE: Partial<Record<PoseName, (t: number) => Angles>> = {
+  walk: (t) => {
+    const s = Math.sin(TAU * t * 0.9);
+    const bend = -14 * Math.max(0, -s); // the trailing knee folds
+    // prettier-ignore
+    return [0, 0, -20 * s, 0, 20 * s, 0, 24 * s, bend, -24 * s, -14 * Math.max(0, s), 0];
+  },
+  wave: (t) => [0, 0, 0, 28 * Math.sin(TAU * t * 1.6), 0, 0, 0, 0, 0, 0, 0],
+  talk: (t) => {
+    const a = Math.sin(TAU * t * 0.7);
+    return [0, 0, 6 * a, 12 * Math.sin(TAU * t * 1.1), 0, 0, 0, 0, 0, 0, 0];
+  },
+  celebrate: (t) => {
+    const s = Math.sin(TAU * t * 1.2);
+    return [0, 0, 8 * s, 0, -8 * s, 0, 0, 0, 0, 0, 12 * Math.abs(s)];
+  },
+};
+
+const anglesOf = (pose: PoseName, t: number): number[] => {
+  const base = BASE[pose];
+  const cyc = CYCLE[pose]?.(t);
+  return base.map((v, i) => v + (cyc ? cyc[i] : 0));
+};
+
+/** Ease out with a small overshoot, so a limb settles instead of stopping dead. */
+export const easeOutBack = (x: number): number => {
+  if (x <= 0) return 0;
+  const c = 1.2;
+  return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2;
+};
+
+export const TWEEN_SEC = 0.4;
+export type PoseKey = { at: number; pose: PoseName };
+
+/**
+ * The joint angles at time t: the base pose, then each key's pose from its `at`, tweened over TWEEN_SEC.
+ * shortcut: a key less than TWEEN_SEC after the previous one starts from the previous pose's full angles (a small
+ * jump); blend from the in-between state if plans start stacking keys that close.
+ */
+export function poseAt(base: PoseName, keys: readonly PoseKey[], t: number) {
+  let from = base;
+  let to = base;
+  let since = Infinity;
+  for (const k of keys) {
+    if (k.at > t) break;
+    from = to;
+    to = k.pose;
+    since = t - k.at;
+  }
+  const w = since >= TWEEN_SEC ? 1 : easeOutBack(since / TWEEN_SEC);
+  const a = anglesOf(from, t);
+  const b = anglesOf(to, t);
+  const angles = w === 1 ? b : a.map((v, i) => v + (b[i] - v) * w);
+  return { angles, pose: to, weight: w };
+}
+
+export type Pt = { x: number; y: number };
+export type Skeleton = {
+  hip: Pt;
+  neck: Pt;
+  shoulder: Pt;
+  head: Pt;
+  headTilt: number; // degrees, for the face
+  elbowF: Pt;
+  handF: Pt;
+  elbowB: Pt;
+  handB: Pt;
+  kneeF: Pt;
+  footF: Pt;
+  kneeB: Pt;
+  footB: Pt;
+};
+
+export const LIMB = {
+  torso: 58,
+  upperArm: 36,
+  foreArm: 34,
+  thigh: 46,
+  shin: 46,
+};
+
+const step = (p: Pt, deg: number, len: number): Pt => {
+  const r = (deg * Math.PI) / 180;
+  return { x: p.x + Math.sin(r) * len, y: p.y + Math.cos(r) * len };
+};
+
+/** Joint positions for the angles, the lowest knee or foot on y = 0; `breath` (−1..1) stretches the torso a little. */
+export function skeleton(angles: Angles, headR: number, breath = 0): Skeleton {
+  if (angles.length !== N) throw new Error(`a pose has ${N} angles`);
+  const [lean, head, aFs, aFe, aBs, aBe, lFh, lFk, lBh, lBk, lift] = angles;
+  const hip0 = { x: 0, y: 0 };
+  const neck0 = step(hip0, 180 - lean, LIMB.torso * (1 + 0.015 * breath));
+  const kneeF = step(hip0, lFh, LIMB.thigh);
+  const kneeB = step(hip0, lBh, LIMB.thigh);
+  const footF = step(kneeF, lFh + lFk, LIMB.shin);
+  const footB = step(kneeB, lBh + lBk, LIMB.shin);
+  const ground = Math.max(kneeF.y, kneeB.y, footF.y, footB.y) + lift;
+  const up = (p: Pt): Pt => ({ x: p.x, y: p.y - ground });
+  const neck = up(neck0);
+  const shoulder = up({
+    x: neck0.x * 0.88,
+    y: neck0.y * 0.88,
+  });
+  const elbowF = step(shoulder, lean + aFs, LIMB.upperArm);
+  const elbowB = step(shoulder, lean + aBs, LIMB.upperArm);
+  return {
+    hip: up(hip0),
+    neck,
+    shoulder,
+    head: step(neck, 180 - lean - head, headR + 3),
+    headTilt: lean + head,
+    elbowF,
+    handF: step(elbowF, lean + aFs + aFe, LIMB.foreArm),
+    elbowB,
+    handB: step(elbowB, lean + aBs + aBe, LIMB.foreArm),
+    kneeF: up(kneeF),
+    footF: up(footF),
+    kneeB: up(kneeB),
+    footB: up(footB),
+  };
+}
+
+export type CharParams = {
+  pose: PoseName;
+  poses: PoseKey[];
+  expression: Expression;
+  facing: "left" | "right";
+  x: number;
+  y: number;
+  scale: number;
+  color: string;
+  fill: string;
+  talking: boolean;
+  outfit: "plain" | "robe";
+  headwear: "none" | "scarf" | "cap";
+};
+
+const oneOf = <T extends string>(list: readonly T[], v: unknown, d: T): T =>
+  list.includes(v as T) ? (v as T) : d;
+const clamp = (v: unknown, lo: number, hi: number, d: number) =>
+  typeof v === "number" && Number.isFinite(v)
+    ? Math.min(hi, Math.max(lo, v))
+    : d;
+
+/** A layer's params made safe: unknown poses, expressions and keys fall back, numbers clamp, keys sort by time. */
+export function charParams(p: Record<string, unknown>): CharParams {
+  const keys = Array.isArray(p.poses) ? p.poses : [];
+  return {
+    pose: oneOf(POSES, p.pose, "stand"),
+    poses: keys
+      .filter(
+        (k): k is PoseKey =>
+          typeof k === "object" &&
+          k !== null &&
+          typeof k.at === "number" &&
+          Number.isFinite(k.at) &&
+          POSES.includes(k.pose),
+      )
+      .map((k) => ({ at: Math.max(0, k.at), pose: k.pose }))
+      .sort((a, b) => a.at - b.at),
+    expression: oneOf(EXPRESSIONS, p.expression, "neutral"),
+    facing: p.facing === "left" ? "left" : "right",
+    x: clamp(p.x, -0.5, 1.5, 0.5),
+    y: clamp(p.y, -0.5, 1.5, 0.82),
+    scale: clamp(p.scale, 0.05, 5, 1),
+    color: typeof p.color === "string" ? p.color : "#1C1C1E",
+    fill: typeof p.fill === "string" ? p.fill : "#FFFFFF",
+    talking: p.talking === true,
+    outfit: p.outfit === "robe" ? "robe" : "plain",
+    headwear: oneOf(["none", "scarf", "cap"] as const, p.headwear, "none"),
+  };
+}
+
+/** A stable 0..1 number for an integer seed (the doodle wobble, crowd variation). */
+export const hash01 = (n: number): number => {
+  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
