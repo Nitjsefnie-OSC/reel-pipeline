@@ -56,6 +56,20 @@ def test_move_insert_remove() -> None:
     assert [s["id"] for s in out["shots"]] == ["s3", "s4", "s1"]
 
 
+def test_removing_an_absent_param_changes_nothing() -> None:
+    p = base()
+    p["shots"][1]["layers"] = [{"block": "legacy.stat"}]  # no params key
+    out = run(p, {"op": "setParam", "shot": "s2", "layer": 0, "key": "k", "value": None})
+    assert plan_hash(out) == plan_hash(p)
+
+
+def test_an_invalid_input_plan_is_an_op_error() -> None:
+    p = base()
+    del p["shots"][0]["layers"]
+    with pytest.raises(PlanOpError, match="before any edit"):
+        run(p, {"op": "remove", "shot": "s2"})
+
+
 def test_the_input_plan_is_never_changed() -> None:
     p = base()
     before = copy.deepcopy(p)
@@ -79,6 +93,12 @@ def test_a_stale_hash_is_a_conflict() -> None:
         {"op": "set", "shot": "s1", "field": "durSec", "value": -1},  # fails the schema
         {"op": "insert", "at": 0, "shot": shot("s2")},  # duplicate id
         {"op": "explode", "shot": "s1"},  # unknown op
+        {"op": "set", "shot": "s1", "field": "durSec", "value": "3"},  # a string, not a number
+        {"op": "set", "shot": "s1", "field": "durSec", "value": True},
+        {"op": "move", "shot": "s1", "to": -1},
+        {"op": "move", "shot": "s1", "to": 3},
+        {"op": "insert", "at": -1, "shot": shot("s9")},
+        {"op": "insert", "at": 4, "shot": shot("s9")},
     ],
 )
 def test_a_bad_op_changes_nothing(bad: dict[str, Any]) -> None:

@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
-from studio_api.models import storyboard_hash
+from studio_api.models import Plan, storyboard_hash
 from studio_api.plan import load_plan
 
 
@@ -99,6 +99,8 @@ def _apply(shots: list[dict[str, Any]], op: Op) -> None:
     if isinstance(op, Insert):
         if any(s["id"] == op.shot.get("id") for s in shots):
             raise PlanOpError(f'shot id "{op.shot.get("id")}" is taken')
+        if not 0 <= op.at <= len(shots):
+            raise PlanOpError(f"insert at {op.at}: must be 0-{len(shots)}")
         shots.insert(op.at, dict(op.shot))
         return
     i = _find(shots, op.shot)
@@ -107,16 +109,18 @@ def _apply(shots: list[dict[str, Any]], op: Op) -> None:
         if op.field in ("durSec", "durBeats"):  # a shot has exactly one length
             shots[i].pop("durBeats" if op.field == "durSec" else "durSec", None)
     elif isinstance(op, SetParam):
-        params = _layer(shots[i], op.layer).setdefault("params", {})
+        layer = _layer(shots[i], op.layer)
         if op.value is None:
-            params.pop(op.key, None)
+            layer.get("params", {}).pop(op.key, None)  # removing an absent param changes nothing
         else:
-            params[op.key] = op.value
+            layer.setdefault("params", {})[op.key] = op.value
     elif isinstance(op, SetBlock):
         _layer(shots[i], op.layer)["block"] = op.block
     elif isinstance(op, SwapAsset):
         _layer(shots[i], op.layer)["asset"] = op.asset
     elif isinstance(op, Move):
+        if not 0 <= op.to < len(shots):
+            raise PlanOpError(f"move to {op.to}: must be 0-{len(shots) - 1}")
         shots.insert(op.to, shots.pop(i))
     else:
         shots.pop(i)
@@ -126,6 +130,10 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
     if plan_hash(plan) != base_hash:
         raise PlanConflict("the plan changed since it was read: reload it and redo the edit")
     try:
+        load_plan(plan)
+    except ValueError as e:
+        raise PlanOpError(f"the plan is invalid before any edit: {e}") from e
+    try:
         parsed = OPS.validate_python(ops)
     except ValidationError as e:
         raise PlanOpError(f"bad operation: {e}") from e
@@ -133,7 +141,8 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
     for op in parsed:
         _apply(out["shots"], op)
     try:
-        load_plan(out)  # the result must still be a valid plan
+        load_plan(out)  # the result must still be a valid plan, with the types it is saved with:
+        Plan.model_validate(out, strict=True)  # strict: "3" is not a number and true is not 1
     except ValueError as e:  # ValidationError and PlanVersionError are ValueErrors
         raise PlanOpError(f"the edit makes an invalid plan: {e}") from e
     return out
