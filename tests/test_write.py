@@ -180,7 +180,7 @@ def test_outline_must_open_on_a_hook_and_end_on_a_close_and_screens_never_repeat
 
 
 def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> None:
-    from studio_api.write import _numbers, _sensitive
+    from studio_api.write import _norm, _numbers, _sensitive
 
     assert _sensitive("why Muslims fast") == ["religion"] and _sensitive("taxes on churches") == [
         "religion",
@@ -188,6 +188,8 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
     ]
     assert _sensitive("a jewelry shop, a taxi app, a lawn mower, a scholarship guide") == []
     assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
+    assert _numbers("1.50 a cup") == {"1.5"} and _norm("Go.") not in _norm("A logo appears")
+    assert _norm("Café") == " café "
 
 
 def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:

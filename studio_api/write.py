@@ -31,9 +31,9 @@ Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
 SENSITIVE = {
     "religion": r"islam\w*|muslims?|quran\w*|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?|jewish"
     r"|hindu\w*|pray\w*|halal|haram|fatwas?|sins?|sinful|scholars?|religio\w*|faiths?",
-    "health": r"health\w*|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*|cancer|diet\w*|vaccin\w*"
+    "health": r"health|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*|cancer|diet\w*|vaccin\w*"
     r"|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
-    "law": r"laws?|lawyers?|legal\w*|court\w*|sue|lawsuits?|contracts?|visas?|divorce\w*",
+    "law": r"laws?|lawyers?|legal\w*|courts?|lawsuits?|contracts?|visas?|divorce\w*",
     "money": r"invest|investing|investments?|investors?|stocks?|crypto\w*|loans?|debts?|financ\w*|trading"
     r"|mortgages?|tax|taxes|taxed|taxation",
 }
@@ -112,13 +112,16 @@ def _dump(v: Any) -> str:
 
 
 def _norm(s: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9']+", s.lower().replace("\u2019", "'")))
+    """Whole words with a space on each side, so "go" is not found inside " a logo "; any script."""
+    words = re.findall(r"[\w']+", s.lower().replace("\u2019", "'"))
+    return " " + " ".join(words) + " "
 
 
 def _numbers(s: str) -> set[str]:
     # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
     # claim ledger (critique 2, C3) replaces this check.
-    return set(re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", s)))  # 1,000 is 1000
+    found = re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", s))  # 1,000 is 1000
+    return {n.rstrip("0").rstrip(".") if "." in n else n for n in found}  # 1.50 is 1.5
 
 
 def _research(project: Path) -> str:
@@ -169,7 +172,7 @@ class _Run:
         self.research = _research(folder.parent)
         cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
         self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
-        self.sensitive = _sensitive(f"{self.brief.brief}\n{self.research}")
+        self.sensitive = _sensitive(self.brief.brief)  # the topic; research footers say "legal", "terms"
         self.system = _rules(self.sensitive)
 
     def read(self, step: str, check: Any) -> tuple[Any, dict[str, Any] | None]:
@@ -418,7 +421,7 @@ def _assemble(
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
-        if s.get("say") and _norm(s["say"]) in _norm(s["layers"][0]["params"]["shows"]):
+        if _norm(s.get("say", "")).strip() and _norm(s["say"]) in _norm(s["layers"][0]["params"]["shows"]):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
