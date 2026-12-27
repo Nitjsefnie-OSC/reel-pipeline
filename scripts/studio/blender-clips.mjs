@@ -34,7 +34,7 @@ export function clipFrames(seconds, fps = FPS) {
     );
   const count = Math.max(
     Math.ceil(MIN_SECONDS * fps),
-    Math.ceil(seconds * fps),
+    Math.ceil(seconds * fps - 1e-6), // 8.3 * 30 = 249.00000000000003
   );
   return {
     fps,
@@ -61,9 +61,23 @@ export function clipModelPath(src, root = ROOT) {
   return file;
 }
 
+function clipWords(words) {
+  if (words === undefined) return [];
+  // the same limit parts_assemble.py checks, so a bad scene fails before any setup work
+  if (
+    !Array.isArray(words) ||
+    words.length > 2 ||
+    words.some((w) => typeof w !== "string")
+  )
+    throw new Error(
+      `product-assemble 'words' must be up to 2 lines of text, got ${JSON.stringify(words)}.`,
+    );
+  return words;
+}
+
 const clipProps = (scene, frames) => ({
   model: "model.glb",
-  words: Array.isArray(scene.words) ? scene.words.map((w) => String(w)) : [],
+  words: clipWords(scene.words),
   background: BACKGROUND,
   ink: INK,
   axis: scene.axis || "y",
@@ -112,7 +126,8 @@ export function planBlenderClip(scene, { root = ROOT, aspect, quality } = {}) {
   const modelPath = clipModelPath(scene.src, root);
   const size = clipSize(aspect);
   const props = clipProps(scene, frames);
-  const render = CLIP_QUALITY[quality ?? "full"];
+  const q = quality ?? "full";
+  const render = Object.hasOwn(CLIP_QUALITY, q) ? CLIP_QUALITY[q] : undefined;
   if (!render)
     throw new Error(`unknown clip quality: ${JSON.stringify(quality)}`);
   const hash = clipHash({

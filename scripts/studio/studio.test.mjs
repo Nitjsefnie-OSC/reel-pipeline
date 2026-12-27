@@ -3660,6 +3660,7 @@ test("product-assemble clips use the canvas size, frame range and cache key of t
       seconds: 4,
     });
     assert.equal(clipFrames(4.2).last, 125);
+    assert.equal(clipFrames(8.3).last, 248);
     assert.equal(clipSize("16:9"), "1920x1080");
     assert.equal(clipSize("9:16"), "1080x1920");
     // no aspect renders portrait, the same fallback as getCanvasDimensions() in src/theme.ts
@@ -3692,6 +3693,18 @@ test("product-assemble clips use the canvas size, frame range and cache key of t
     assert.throws(
       () => planBlenderClip(scene, { root, quality: "best" }),
       /unknown clip quality/,
+    );
+    assert.throws(
+      () => planBlenderClip(scene, { root, quality: "constructor" }),
+      /unknown clip quality/,
+    );
+    assert.throws(
+      () => planBlenderClip({ ...scene, words: ["a", "b", "c"] }, { root }),
+      /up to 2 lines/,
+    );
+    assert.throws(
+      () => planBlenderClip({ ...scene, words: [1] }, { root }),
+      /up to 2 lines/,
     );
     const changed = [
       planBlenderClip(
