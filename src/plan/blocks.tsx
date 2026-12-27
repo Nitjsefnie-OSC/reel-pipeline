@@ -11,6 +11,7 @@ import { BRANDING } from "../branding";
 import { ReelComposition } from "../Composition";
 import { REEL_FPS } from "../theme";
 import { KineticLine, ThemeProvider } from "../kit/motion";
+import { CharacterLayer, type CharStyle } from "./char2d/Character";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
@@ -175,11 +176,26 @@ const MediaImage: React.FC<BlockProps> = ({
   );
 };
 
+/** char.stickman / char.doodle / char.silhouette: one rig (src/plan/char2d/), three looks. */
+const CharBlock =
+  (look: CharStyle): React.FC<BlockProps> =>
+  ({ params, width, height }) => (
+    <CharacterLayer
+      look={look}
+      params={paramsOf(`char.${look}`, params)}
+      width={width}
+      height={height}
+    />
+  );
+
 const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.solid": SolidBg,
   "bg.gradient": GradientBg,
   "type.kinetic": KineticType,
   "media.image": MediaImage,
+  "char.stickman": CharBlock("stickman"),
+  "char.doodle": CharBlock("doodle"),
+  "char.silhouette": CharBlock("silhouette"),
 };
 sameIds(
   shared.blocks.map((b) => b.id),

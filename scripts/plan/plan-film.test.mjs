@@ -137,6 +137,9 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
   assert.deepEqual([...ids].sort(), [
     "bg.gradient",
     "bg.solid",
+    "char.doodle",
+    "char.silhouette",
+    "char.stickman",
     "media.image",
     "type.kinetic",
   ]);

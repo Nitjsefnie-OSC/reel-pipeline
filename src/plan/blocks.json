@@ -20,6 +20,50 @@
       "params": { "push": 0.08 },
       "needsAsset": true,
       "assetNote": "a path under public/, e.g. library/backgrounds/coastal-road.jpg"
+    },
+    {
+      "id": "char.stickman",
+      "params": {
+        "pose": "stand",
+        "poses": [],
+        "expression": "neutral",
+        "facing": "right",
+        "x": 0.5,
+        "y": 0.82,
+        "scale": 1,
+        "color": "#1C1C1E",
+        "fill": "#FFFFFF",
+        "talking": false
+      }
+    },
+    {
+      "id": "char.doodle",
+      "params": {
+        "pose": "stand",
+        "poses": [],
+        "expression": "neutral",
+        "facing": "right",
+        "x": 0.5,
+        "y": 0.82,
+        "scale": 1,
+        "color": "#1C1C1E",
+        "fill": "#FFFFFF",
+        "talking": false
+      }
+    },
+    {
+      "id": "char.silhouette",
+      "params": {
+        "pose": "stand",
+        "poses": [],
+        "facing": "right",
+        "x": 0.5,
+        "y": 0.82,
+        "scale": 1,
+        "color": "#121214",
+        "outfit": "plain",
+        "headwear": "none"
+      }
     }
   ]
 }
