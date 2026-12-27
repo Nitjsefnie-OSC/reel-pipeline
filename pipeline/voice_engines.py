@@ -2,7 +2,6 @@
 and the audio helpers they share (chunking, crossfade, mastering a line)."""
 from __future__ import annotations
 
-import gc
 import json
 import re
 import shutil
@@ -14,6 +13,7 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 import torch
+from device import empty_cache, pick_device
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
 AUDIO_DIR = BASE_DIR / "public" / "build" / "voice"  # this video's voice lines (never published)
@@ -124,7 +124,7 @@ def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: 
     from chatterbox_voice import load_chatterbox
 
     print(f"Loading ChatterboxTTS once for {len(dirty_items)} dirty scene(s)...")
-    tts_model = load_chatterbox("cuda")
+    tts_model = load_chatterbox(pick_device())
     active_cond_state: tuple[str | None, float] | None = None
     try:
         for item in dirty_items:
@@ -176,8 +176,7 @@ def _synthesize_with_chatterbox(dirty_items: list[dict[str, Any]], total_count: 
     finally:
         # Release VRAM cleanly before optional forced alignment (<= 8 GB VRAM safety)
         del tts_model
-        gc.collect()
-        torch.cuda.empty_cache()
+        empty_cache()
 
 
 def _synthesize_with_qwen3(
@@ -253,8 +252,7 @@ def _synthesize_with_qwen3(
     finally:
         # Release Qwen3 VRAM cleanly before optional forced alignment (<= 8 GB VRAM safety)
         del tts_model
-        gc.collect()
-        torch.cuda.empty_cache()
+        empty_cache()
 
 
 def emphasize(text: str, words: list[str]) -> str:
@@ -354,6 +352,4 @@ def _synthesize_with_kokoro(dirty_items: list[dict[str, Any]], total_count: int)
             print(f"    Mastered {item['filename']} ({duration:.2f}s @ 48 kHz, -16 LUFS)")
     finally:
         del pipe
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
+        empty_cache()

@@ -11,6 +11,7 @@ from typing import Any
 import soundfile as sf
 import torch
 import torchaudio
+from device import empty_cache, pick_device
 
 def normalize_token(word: str) -> str:
     return re.sub(r"[^a-z0-9]", "", word.lower())
@@ -154,7 +155,7 @@ def _align_with_wav2vec2(
     model: Any = None
     try:
         bundle = torchaudio.pipelines.WAV2VEC2_ASR_BASE_960H
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        device = torch.device(pick_device())
         model = bundle.get_model().to(device).eval()
         labels = bundle.get_labels()
         dict_map = {c: i for i, c in enumerate(labels)}
@@ -225,9 +226,7 @@ def _align_with_wav2vec2(
             aligned[idx] = None
 
     del model
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
+    empty_cache()
     return aligned
 
 

@@ -24,6 +24,7 @@ import soundfile as sf
 import torch
 
 from clips import find_local_media_path, prepare_scenes_clips
+from device import pick_device
 from pronounce import tts_text
 from timing import cap_scenes, continue_clips, media_seconds, place_scenes
 from sfx import ensure_music_pack, ensure_sfx_pack
@@ -548,16 +549,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if dirty_items:
-        if tts_backend in ("chatterbox", "qwen3") and not torch.cuda.is_available():
+        device = pick_device()
+        if tts_backend == "qwen3" and device != "cuda":
             print(
-                "ERROR: torch.cuda.is_available() is False. "
-                "Install a CUDA-enabled PyTorch matching GPU pins.",
+                "ERROR: the qwen3 voice needs an NVIDIA card (CUDA). Use --tts kokoro or chatterbox.",
                 file=sys.stderr,
             )
             return 1
-
-        if torch.cuda.is_available():
+        if tts_backend == "chatterbox" and device == "cpu":
+            print("Chatterbox on the processor: expect a few minutes per scene. Kokoro is much faster.")
+        if device == "cuda":
             print(f"Using CUDA device: {torch.cuda.get_device_name(0)}")
+        else:
+            print(f"Using device: {device}")
         if tts_backend == "kokoro":
             _synthesize_with_kokoro(dirty_items, len(plan))
         elif tts_backend == "qwen3":
