@@ -14,9 +14,9 @@ import json
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems
@@ -35,7 +35,7 @@ class _Step(BaseModel):
 class Brief(_Step):
     brief: str = Field(min_length=1)
     aspect: Literal["9:16", "16:9", "1:1", "4:5"] = "9:16"
-    seconds: float | None = None
+    seconds: float | None = Field(default=None, ge=6, le=180)  # as secondsArg in scripts/studio.mjs
     seed: str = ""
     model: str = ""
 
@@ -57,7 +57,11 @@ class Outline(_Step):
 
 
 class Script(_Step):
-    lines: list[str]  # one spoken line per beat; the count is set per run in the schema
+    lines: list[Annotated[str, Field(min_length=1)]]  # one spoken line per beat; the count is set per run
+
+
+class Slot(_Step):
+    shows: str = Field(min_length=1, max_length=220)  # what the viewer sees, the on-screen words in quotes
 
 
 STEP_MODELS: dict[str, type[_Step]] = {"outline": Outline, "script": Script}
@@ -86,18 +90,21 @@ def _obj(props: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object", "properties": props, "required": list(props), "additionalProperties": False}
 
 
-SHOWS = _obj({"shows": {"type": "string", "maxLength": 220}})
+SHOWS = schema_of(Slot)
+FACTS_MAX = 6000  # research characters in a prompt: a long text would push the instructions out of context
 
 
 def _research(project: Path) -> str:
     """The project's research text, as loadSources in scripts/studio/project.mjs reads it."""
     folder = project / "research"
+    if not (folder / "index.json").is_file():
+        return ""
     try:
         sources = json.loads((folder / "index.json").read_text("utf8")).get("sources", [])
-    except (OSError, ValueError):
-        return ""
-    files = [folder / (s["file"] if s.get("kind") == "user" else f"{s['dir']}/text.txt") for s in sources]
-    return "\n".join(f.read_text("utf8") for f in files if f.is_file())
+        files = [folder / (s["file"] if s.get("kind") == "user" else f"{s['dir']}/text.txt") for s in sources]
+        return "\n".join(f.read_text("utf8") for f in files if f.is_file())
+    except (OSError, ValueError, KeyError, AttributeError, TypeError) as e:
+        raise ValueError(f"research/ is unreadable: {type(e).__name__}: {e}") from e
 
 
 def _recent(project: Path) -> list[str]:
@@ -111,7 +118,7 @@ def _recent(project: Path) -> list[str]:
     for p in plans:
         try:
             out += [s.get("sequence", "") for s in json.loads(p.read_text("utf8")).get("shots", [])]
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, TypeError):
             continue  # an unreadable plan has no history to give
     return [s for s in out if s]
 
@@ -128,7 +135,9 @@ class _Run:
     def __init__(self, folder: Path) -> None:
         self.dir = folder
         self.brief = Brief.model_validate_json((folder / "brief.json").read_text("utf8"))
-        self.facts = f"{self.brief.brief}\n{_research(folder.parent)}"
+        self.research = _research(folder.parent)
+        cut = " (research cut short)" if len(self.research) > FACTS_MAX else ""
+        self.facts = f"{self.brief.brief}\n{self.research[:FACTS_MAX]}{cut}"
 
     def read(self, step: str, check: Any) -> tuple[Any, dict[str, Any] | None]:
         """(the step's checked answer or None, the request to make when there is none)."""
@@ -166,10 +175,13 @@ class _Run:
 
 def next_step(folder: Path) -> dict[str, Any]:
     """The next model request for this write/ folder, or {"done": True, ...} once plan.json is written."""
+    if (folder / "done.json").is_file():  # finished: the same answer, not another plan
+        done: dict[str, Any] = json.loads((folder / "done.json").read_text("utf8"))
+        return done
     try:
         run = _Run(folder)
-    except (OSError, ValidationError) as e:
-        return {"error": f"no usable brief.json in {folder}: {e}"}
+    except (OSError, ValueError) as e:  # pydantic's ValidationError is a ValueError
+        return {"error": f"cannot start from {folder}: {e}"}
     seconds = run.brief.seconds
 
     outline, retry = run.read("outline", Outline.model_validate)
@@ -240,7 +252,7 @@ def next_step(folder: Path) -> dict[str, Any]:
     ]
 
     def check_slots(data: Any) -> dict[str, str]:
-        return {k: str(data[k]["shows"]) for k, _, _ in slots}
+        return {k: Slot.model_validate(data[k]).shows for k, _, _ in slots}
 
     shows, retry = run.read("slots", check_slots)
     if retry is not None:
@@ -341,9 +353,11 @@ def _publish_plan(folder: Path, plan: dict[str, Any], problems: list[str]) -> di
     text = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     out = folder.parent / "plan.json"
     if out.exists():
-        out = out.with_name(f"plan-{datetime.now(UTC):%Y%m%d-%H%M%S}.json")
+        out = out.with_name(f"plan-{datetime.now(UTC):%Y%m%d-%H%M%S-%f}.json")
     _publish(out, text)
-    return {"done": True, "plan": str(out), "problems": problems}
+    done = {"done": True, "plan": str(out), "problems": problems}
+    (folder / "done.json").write_text(json.dumps(done, ensure_ascii=False), "utf8")
+    return done
 
 
 def main(argv: list[str]) -> int:

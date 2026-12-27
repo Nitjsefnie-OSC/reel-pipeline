@@ -128,3 +128,32 @@ def test_existing_plan_is_never_overwritten(tmp_path: Path) -> None:
 def test_no_brief_is_an_error(tmp_path: Path, missing: str) -> None:
     (tmp_path / "w").mkdir()
     assert "error" in next_step(tmp_path / "w")
+
+
+def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    (d / "brief.json").write_text(json.dumps({"brief": "x", "seconds": -5}), "utf8")
+    assert "error" in next_step(d)
+    (d / "brief.json").write_text(json.dumps({"brief": "x"}), "utf8")
+    (d.parent / "research").mkdir()
+    (d.parent / "research" / "index.json").write_text('{"sources": [{"kind": "user"}]}', "utf8")
+    assert "research" in next_step(d)["error"]
+    (tmp_path / "odd").mkdir()
+    (tmp_path / "odd" / "plan.json").write_text('{"shots": null}', "utf8")  # a neighbour's odd plan
+    (d.parent / "research" / "index.json").write_text('{"sources": []}', "utf8")
+    assert run(d)[0]["done"]
+
+
+def test_empty_slot_text_is_retried_and_a_finished_run_answers_the_same(tmp_path: Path) -> None:
+    d = brief(tmp_path)
+    tries = {"n": 0}
+
+    def model(req: dict[str, Any]) -> Any:
+        if req["step"] == "slots" and not tries["n"]:
+            tries["n"] = 1
+            return {k: {"shows": ""} for k in req["schema"]["properties"]}
+        return answer(req)
+
+    done, steps = run(d, model)
+    assert steps.count("slots") == 2 and (d / "slots.bad-1.json").exists()
+    assert next_step(d) == done and not list(d.parent.glob("plan-*.json"))
