@@ -68,8 +68,8 @@ def snap_to_beats(plan: Plan, voice_sec: list[float | None]) -> Plan:
     """With music.bpm, the plan with every shot boundary on the nearest half-beat.
 
     voice_sec: each shot's voice length in shot order (None when it is silent); a spoken shot keeps at least
-    voice + VOICE_ROOM_SEC, a silent one at least one step. durBeats shots keep their beats: a length that is
-    not a multiple of half a beat leaves the cut after it off the grid.
+    voice + VOICE_ROOM_SEC, a silent one ends on the next grid line at the earliest. durBeats shots keep their
+    beats: a length that is not a multiple of half a beat leaves the cut after it off the grid.
     """
     bpm = plan.music.bpm if plan.music else None
     if not bpm:
