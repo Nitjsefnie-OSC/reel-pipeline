@@ -70,6 +70,20 @@ def test_a_newer_version_than_the_code_knows_is_refused() -> None:
         load_plan(plan(schemaVersion=PLAN_VERSION + 1))
 
 
+@pytest.mark.parametrize("bad", [True, 0, -1, 1.5, "1"])
+def test_a_version_that_is_not_a_whole_number_from_1_is_refused(bad: Any) -> None:
+    with pytest.raises(PlanVersionError, match="whole number"):
+        load_plan(plan(schemaVersion=bad))
+
+
+@pytest.mark.parametrize("field", [{"durSec": -1}, {"durBeats": -4}])
+def test_negative_lengths_are_refused(field: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        load_plan(plan(shots=[{"id": "s1", "layers": [{"block": "x"}], **field}], music={"bpm": 120}))
+    with pytest.raises(ValidationError):
+        load_plan(plan(music={"bpm": -120}))
+
+
 def test_older_versions_migrate_step_by_step(monkeypatch: pytest.MonkeyPatch) -> None:
     class Echo:  # stands in for the v2 model so only the migration loop is tested
         @staticmethod
@@ -136,6 +150,8 @@ def test_check_command_exits_non_zero_on_problems(tmp_path: Path) -> None:
     good, bad = tmp_path / "good.json", tmp_path / "bad.json"
     good.write_text(json.dumps(plan()), "utf8")
     bad.write_text(json.dumps(plan(shots=[shot("s1", layers=[])])), "utf8")
+    usage = subprocess.run([sys.executable, "-m", "studio_api.plan"], capture_output=True, text=True)
+    assert usage.returncode == 2 and "check <plan.json>" in usage.stdout
     run = [sys.executable, "-m", "studio_api.plan", "check"]
     assert subprocess.run([*run, str(good)], capture_output=True).returncode == 0
     out = subprocess.run([*run, str(bad)], capture_output=True, text=True)

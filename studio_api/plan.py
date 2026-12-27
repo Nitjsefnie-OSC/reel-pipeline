@@ -28,7 +28,7 @@ def load_plan(data: Any) -> Plan:
     if not isinstance(data, dict):
         raise PlanVersionError(f"plan.json must hold a JSON object (got {type(data).__name__})")
     version = data.get("schemaVersion", 1)
-    if not isinstance(version, int) or version < 1:
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:  # True is an int
         raise PlanVersionError(f"schemaVersion must be a whole number from 1 (got {version!r})")
     if version > PLAN_VERSION:
         raise PlanVersionError(

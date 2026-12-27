@@ -110,7 +110,7 @@ class PlanFormat(_File):
 
 
 class PlanMusic(_File):
-    bpm: int | float | None = None  # needed when a shot's length is given in beats
+    bpm: int | float | None = Field(None, gt=0)  # needed when a shot's length is given in beats
     track: str = ""
 
 
@@ -123,8 +123,8 @@ class Layer(_File):
 class Shot(_File):
     id: str
     layers: list[Layer]
-    dur_sec: int | float | None = None  # exactly one of dur_sec / dur_beats
-    dur_beats: int | float | None = None
+    dur_sec: int | float | None = Field(None, gt=0)  # exactly one of dur_sec / dur_beats
+    dur_beats: int | float | None = Field(None, gt=0)
     say: str = ""
     beat: str = ""  # the story beat this shot serves
     sequence: str = ""  # the library sequence (and variant) this shot belongs to, e.g. "reveal-detail/b"
