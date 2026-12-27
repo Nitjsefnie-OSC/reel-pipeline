@@ -151,19 +151,20 @@ export const arrow = (
   head: number,
 ) => {
   const a = Math.atan2(y2 - y1, x2 - x1);
+  head = Math.min(head, Math.hypot(x2 - x1, y2 - y1) * 0.6); // a short shaft keeps a head shorter than itself
   const hx = (s: number) => x2 - head * Math.cos(a + s);
   const hy = (s: number) => y2 - head * Math.sin(a + s);
   return `M${x1},${y1} L${x2},${y2} M${hx(0.5)},${hy(0.5)} L${x2},${y2} L${hx(-0.5)},${hy(-0.5)}`;
 };
 
-/** Steps in boxes joined by arrows: down the frame in 9:16 (and in 16:9 past 3 steps, which would not fit across), else across. */
+/** Steps in boxes joined by arrows: down the frame in 9:16 and 1:1 (and in 16:9 past 3 steps, which would not fit across), else across. */
 export const Flow: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
   const steps = strings(p.steps, ["Idea", "Plan", "Video"], 5);
   const n = steps.length;
   const starts = staggerStarts(n, durationInFrames, fps);
-  const down = A.portrait || n > 3;
+  const down = height >= width * 0.9 || n > 3;
   const span = down ? A.bottom - A.top : A.right - A.left;
   // room for an arrow, less when many steps need the space for one-line boxes
   const gap = boxGap(span, n, A.label * 1.4, A.label * 0.5, A.label * 1.6);
