@@ -132,7 +132,11 @@ export const Block: React.FC<BlockProps & { readonly id: string }> = ({
 }) => {
   const Component = lookupBlock(BLOCKS, id);
   return Component ? (
-    <BlockBoundary id={id}>
+    // keyed on the layer, so an edited layer (in the Studio) gets a fresh try
+    <BlockBoundary
+      key={JSON.stringify([id, props.params, props.asset])}
+      id={id}
+    >
       <Component {...props} />
     </BlockBoundary>
   ) : (
