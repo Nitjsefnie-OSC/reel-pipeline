@@ -244,6 +244,8 @@ def _walk_media_refs(node: Any, script_dir: Path | None, cache: dict[str, Any], 
         val = node.get(key)
         if not isinstance(val, str) or not val.strip():
             continue
+        if not is_remote_url(val) and Path(val).suffix.lower() == ".glb":
+            continue  # 3D models (object-3d, product-assemble) are not video/image clips
         if dry_run:
             if not is_remote_url(val):
                 find_local_media_path(val, script_dir=script_dir)

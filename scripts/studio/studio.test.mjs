@@ -2608,6 +2608,43 @@ import { glFor } from "./gl.mjs";
 test("only videos with an object-3d scene render with --gl=angle", () => {
   assert.equal(glFor({ scenes: [{ type: "end-card" }] }), null);
   assert.equal(glFor({ scenes: [{ type: "object-3d" }] }), "angle");
+  assert.equal(glFor({ scenes: [{ type: "product-assemble" }] }), null);
+});
+
+test("the validator accepts a product-assemble scene and rejects bad fields", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "acme-assemble-"));
+  let n = 0;
+  const check = (scene) => {
+    const file = path.join(dir, `v${n++}.json`);
+    fs.writeFileSync(file, JSON.stringify({ scenes: [scene] }));
+    return validate(file);
+  };
+  const ok = {
+    type: "product-assemble",
+    say: "Every part clicks into place.",
+    src: "library/models/padlock.glb",
+    words: ["Every part in place.", "Built to last."],
+    axis: "x",
+    clip: "build/blender/0123456789abcdef",
+    fps: 30,
+    first: 0,
+    last: 119,
+  };
+  assert.deepEqual(check(ok).errors, []);
+  const bad = check({
+    ...ok,
+    src: "library/models/none.glb",
+    words: ["one", "two", "three"],
+    axis: "w",
+    clip: 7,
+    fps: "30",
+  }).errors.join("\n");
+  for (const k of ["src", "words", "axis", "clip", "fps"])
+    assert.match(bad, new RegExp(`'${k}'`));
+  const notGlb = check({ ...ok, src: "library/models/notes.txt" }).errors.join(
+    "\n",
+  );
+  assert.match(notGlb, /'src'/);
 });
 
 test("full-screen gameplay carries the brand from the start, only with a real logo", async () => {

@@ -86,7 +86,7 @@ class Scene(_File):
     new_scene_need: str
     role: str = ""
     footage: str = ""
-    model: str = ""  # object-3d: id of a project model (project.json "models"); empty = the first one
+    model: str = ""  # object-3d / product-assemble model id; empty = the first model
     screen: dict[str, JsonValue] | None = None  # on-screen content; its shape depends on the scene type
     screen_key: str = ""
     beat: str = ""  # story-format beat this scene fills (stakes, action, result, ask); launch has none
@@ -230,7 +230,7 @@ class Project(_File):
     seconds: int | float = 0  # target length; JSON numbers keep their int or float form
     footage_volume: int | float = 0  # footage's own sound under the voice, 0..1
     story_format: str = ""  # story-format id, e.g. a game format's beats
-    models: list[Model3D] = []  # 3D models object-3d scenes may show
+    models: list[Model3D] = []  # 3D models object-3d / product-assemble scenes may show
 
 
 class ProjectState(StrEnum):

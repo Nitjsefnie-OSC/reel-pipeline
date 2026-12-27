@@ -45,6 +45,7 @@ import { BranchGraphScene } from "./scenes/BranchGraphScene";
 import { ObjectLineScene } from "./scenes/ObjectLineScene";
 import { EndCardScene } from "./scenes/EndCardScene";
 import { Object3DScene } from "./scenes/Object3DScene";
+import { ProductAssembleScene } from "./scenes/ProductAssembleScene";
 import { TileLineScene } from "./scenes/TileLineScene";
 import { TypeSkyScene } from "./scenes/TypeSkyScene";
 import { FileMeterScene } from "./scenes/FileMeterScene";
@@ -456,6 +457,8 @@ const SceneVisual: React.FC<{
       );
     case "object-3d":
       return <Object3DScene scene={scene} palette={palette} />;
+    case "product-assemble":
+      return <ProductAssembleScene scene={scene} />;
     case "phone-screen":
       return (
         <PhoneScreenScene
@@ -635,9 +638,10 @@ export const ReelComposition: React.FC<ReelProps> = ({ script, branding }) => {
             );
             const sfxEnabled = scene.sfx ?? globalSfx;
             const isFullBleed =
-              scene.fullBleed ??
-              script.fullBleed ??
-              (script.aspect === "16:9" && !showHeader && !showCaptions);
+              scene.type === "product-assemble" ||
+              (scene.fullBleed ??
+                script.fullBleed ??
+                (script.aspect === "16:9" && !showHeader && !showCaptions));
             // Overlap with the previous scene: orb-zoom opens through a ring, dissolve fades in over it.
             const orbLeadFrames =
               transition === "orb-zoom" && idx > 0 && startFrame >= 12
