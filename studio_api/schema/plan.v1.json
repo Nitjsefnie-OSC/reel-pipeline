@@ -121,14 +121,15 @@
         "fps": {
           "anyOf": [
             {
+              "exclusiveMinimum": 0,
               "type": "integer"
             },
             {
+              "exclusiveMinimum": 0,
               "type": "number"
             }
           ],
           "default": 30,
-          "gt": 0,
           "title": "Fps"
         }
       },
@@ -144,15 +145,12 @@
         "bpm": {
           "anyOf": [
             {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "gt": 0
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
             },
             {
               "type": "null"
@@ -209,15 +207,12 @@
         "durSec": {
           "anyOf": [
             {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "gt": 0
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
             },
             {
               "type": "null"
@@ -229,15 +224,12 @@
         "durBeats": {
           "anyOf": [
             {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "number"
-                }
-              ],
-              "gt": 0
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
             },
             {
               "type": "null"

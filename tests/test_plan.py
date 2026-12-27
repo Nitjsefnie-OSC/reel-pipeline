@@ -70,18 +70,27 @@ def test_a_newer_version_than_the_code_knows_is_refused() -> None:
         load_plan(plan(schemaVersion=PLAN_VERSION + 1))
 
 
-@pytest.mark.parametrize("bad", [True, 0, -1, 1.5, "1"])
+@pytest.mark.parametrize("bad", [True, None, 0, -1, 1.5, "1"])
 def test_a_version_that_is_not_a_whole_number_from_1_is_refused(bad: Any) -> None:
     with pytest.raises(PlanVersionError, match="whole number"):
         load_plan(plan(schemaVersion=bad))
 
 
-@pytest.mark.parametrize("field", [{"durSec": -1}, {"durBeats": -4}])
+@pytest.mark.parametrize(
+    "field", [{"durSec": -1}, {"durBeats": -4}, {"durSec": float("inf")}, {"durSec": float("nan")}]
+)
 def test_negative_lengths_are_refused(field: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         load_plan(plan(shots=[{"id": "s1", "layers": [{"block": "x"}], **field}], music={"bpm": 120}))
     with pytest.raises(ValidationError):
         load_plan(plan(music={"bpm": -120}))
+
+
+def test_the_schema_uses_standard_keywords() -> None:
+    from studio_api.models import json_schemas
+
+    text = json.dumps(json_schemas()["plan.v1.json"])
+    assert '"gt"' not in text and "exclusiveMinimum" in text
 
 
 def test_older_versions_migrate_step_by_step(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -128,8 +137,9 @@ def test_exactly_115_percent_passes_despite_float_rounding() -> None:
 
 
 def test_target_and_fps_must_be_positive() -> None:
-    zero = load_plan(plan(story={**STORY, "targetSec": 0}, shots=[]))
-    assert any("targetSec must be above 0" in x for x in plan_problems(zero))
+    for bad in (0, float("inf")):
+        p = load_plan(plan(story={**STORY, "targetSec": bad}, shots=[]))
+        assert any("targetSec must be above 0" in x for x in plan_problems(p))
     with pytest.raises(ValidationError):
         load_plan(plan(format={"aspect": "9:16", "fps": 0}))
 

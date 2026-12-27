@@ -15,7 +15,7 @@ import uuid
 from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, TypeVar, get_args
+from typing import Annotated, Any, Literal, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 from pydantic.alias_generators import to_camel
@@ -103,14 +103,18 @@ class Storyboard(_File):
     open_questions: list[str]
 
 
+# A plan timing value: above 0 and finite. Constrained per member so the JSON schema says exclusiveMinimum.
+Positive = Annotated[int, Field(gt=0)] | Annotated[float, Field(gt=0, allow_inf_nan=False)]
+
+
 class PlanFormat(_File):
     aspect: Literal["9:16", "16:9", "1:1", "4:5"]  # as Format in src/kit/motion/tokens.ts
     # fps may be fractional (29.97, 23.976). The target length lives in story.targetSec only.
-    fps: int | float = Field(30, gt=0)
+    fps: Positive = 30
 
 
 class PlanMusic(_File):
-    bpm: int | float | None = Field(None, gt=0)  # needed when a shot's length is given in beats
+    bpm: Positive | None = None  # needed when a shot's length is given in beats
     track: str = ""
 
 
@@ -123,8 +127,8 @@ class Layer(_File):
 class Shot(_File):
     id: str
     layers: list[Layer]
-    dur_sec: int | float | None = Field(None, gt=0)  # exactly one of dur_sec / dur_beats
-    dur_beats: int | float | None = Field(None, gt=0)
+    dur_sec: Positive | None = None  # exactly one of dur_sec / dur_beats
+    dur_beats: Positive | None = None
     say: str = ""
     beat: str = ""  # the story beat this shot serves
     sequence: str = ""  # the library sequence (and variant) this shot belongs to, e.g. "reveal-detail/b"

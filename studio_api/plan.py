@@ -6,6 +6,7 @@ python -m studio_api.plan check <plan.json>    prints the problems; exits 1 when
 from __future__ import annotations
 
 import json
+import math
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -71,8 +72,8 @@ def plan_problems(plan: Plan) -> list[str]:
             problems.append(f"{s.id}: {sec:.2f} s is shorter than {MIN_SHOT_SEC} s")
         total += sec
     target = float(plan.story.target_sec)
-    if target <= 0:
-        problems.append(f"story.targetSec must be above 0 (got {plan.story.target_sec})")
+    if not 0 < target < math.inf:  # story.targetSec is shared with storyboards, so it is checked here
+        problems.append(f"story.targetSec must be above 0 and finite (got {plan.story.target_sec})")
     elif not problems and not 0.85 * target - EPS <= total <= 1.15 * target + EPS:
         problems.append(f"total {total:.1f} s is outside 85-115% of {plan.story.target_sec} s")
     return problems
