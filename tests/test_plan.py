@@ -120,6 +120,11 @@ def test_target_and_fps_must_be_positive() -> None:
         load_plan(plan(format={"aspect": "9:16", "fps": 0}))
 
 
+def test_feed_ratio_and_fractional_fps_load() -> None:
+    p = load_plan(plan(format={"aspect": "4:5", "fps": 29.97}))
+    assert p.format.aspect == "4:5" and p.format.fps == 29.97
+
+
 def test_beats_need_a_tempo_and_count_toward_the_total() -> None:
     no_tempo = load_plan(plan(shots=[shot("s1", sec=None, beats=12)]))
     assert any("durBeats needs music.bpm" in x for x in plan_problems(no_tempo))

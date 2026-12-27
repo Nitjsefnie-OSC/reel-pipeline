@@ -104,8 +104,10 @@ class Storyboard(_File):
 
 
 class PlanFormat(_File):
-    aspect: Literal["9:16", "16:9", "1:1"]
-    fps: int = Field(30, gt=0)  # the target length is story.targetSec (one place, not two)
+    aspect: Literal["9:16", "16:9", "1:1", "4:5"]  # as Format in src/kit/motion/tokens.ts
+    fps: int | float = Field(
+        30, gt=0
+    )  # 29.97 and 23.976 are common  # the target length is story.targetSec (one place, not two)
 
 
 class PlanMusic(_File):
