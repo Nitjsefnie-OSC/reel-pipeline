@@ -249,7 +249,8 @@ export function crowdSlots(count: number, rows: number): CrowdSlot[] {
     const row = Math.floor(i / perRow);
     const inRow = Math.min(perRow, n - row * perRow);
     const col = i - row * perRow;
-    // a full odd row sits in the gaps of the row in front (one slot width in from each edge); a short row is centred
+    // a full odd row is spaced a little tighter (1/perRow) so its heads fall roughly between the row in front's; a
+    // short row is centred
     const x =
       row % 2 && inRow === perRow
         ? (col + 0.5) / perRow - 0.5

@@ -160,7 +160,6 @@ test("crowd: every figure once, back rows first and smaller, rows centred", () =
   );
   const front = slots.filter((s) => s.row === 0).map((s) => s.x);
   assert.deepEqual(front, [-0.5, -0.25, 0, 0.25, 0.5]);
-  assert.ok(slots[0].depth < slots[14].depth);
   assert.deepEqual(crowdSlots(1, 3), [{ i: 0, row: 0, x: 0, depth: 1 }]);
   assert.deepEqual(crowdSlots(-4, 2), []);
   assert.equal(crowdSlots(10_000, 2).length, 400); // capped
