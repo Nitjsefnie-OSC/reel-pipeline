@@ -1,0 +1,32 @@
+{
+  "outline": {
+    "core_promise": "Yawning cools your brain",
+    "audience": "curious people",
+    "problem": "everyone yawns and nobody knows why",
+    "hook": "Why do we yawn?",
+    "tone": "playful",
+    "cta": "Follow for more why-questions",
+    "target_sec": 30,
+    "beats": [
+      {
+        "role": "hook",
+        "idea": "ask the question"
+      },
+      {
+        "role": "proof",
+        "idea": "the cooling idea"
+      },
+      {
+        "role": "close",
+        "idea": "repeat the promise"
+      }
+    ]
+  },
+  "script": {
+    "lines": [
+      "Why do we yawn? Not because we are bored.",
+      "A big breath of cool air chills the blood that flows to your head.",
+      "So next time you yawn, remember: Yawning cools your brain."
+    ]
+  }
+}

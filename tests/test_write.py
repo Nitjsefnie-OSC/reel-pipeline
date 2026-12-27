@@ -2,34 +2,13 @@ import json
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from studio_api.plan import load_plan, plan_problems
 from studio_api.sequences import SEQUENCES
-from studio_api.write import STEP_MODELS, next_step
+from studio_api.write import next_step
 
-PROMISE = "Yawning cools your brain"
-OUTLINE = {
-    "core_promise": PROMISE,
-    "audience": "curious people",
-    "problem": "everyone yawns and nobody knows why",
-    "hook": "Why do we yawn?",
-    "tone": "playful",
-    "cta": "Follow for more why-questions",
-    "target_sec": 30,
-    "beats": [
-        {"role": "hook", "idea": "ask the question"},
-        {"role": "proof", "idea": "the cooling idea"},
-        {"role": "close", "idea": "repeat the promise"},
-    ],
-}
-SCRIPT = {
-    "lines": [
-        "Why do we yawn? Not because we are bored.",
-        "A big breath of cool air chills the blood that flows to your head.",
-        f"So next time you yawn, remember: {PROMISE}.",
-    ]
-}
+STUB = json.loads((Path(__file__).parent / "fixtures" / "write" / "yawn.json").read_text("utf8"))
+OUTLINE, SCRIPT = STUB["outline"], STUB["script"]
+PROMISE = OUTLINE["core_promise"]
 
 
 def brief(tmp: Path, text: str = "a 30-second doodle-style explainer: why do we yawn?") -> Path:
@@ -83,7 +62,6 @@ def test_schemas_come_from_models_and_constrain_choices(tmp_path: Path) -> None:
     req = next_step(d)
     assert req["schema"]["properties"]["beats"]["maxItems"] == 6
     assert "$ref" not in json.dumps(req["schema"])  # inlined: Ollama's grammar gets one plain schema
-    assert set(STEP_MODELS) >= {"outline", "script"}
     (d / "outline.json").write_text(json.dumps(OUTLINE), "utf8")
     assert next_step(d)["schema"]["properties"]["lines"]["minItems"] == 3
     (d / "script.json").write_text(json.dumps(SCRIPT), "utf8")
@@ -124,14 +102,10 @@ def test_existing_plan_is_never_overwritten(tmp_path: Path) -> None:
     assert Path(done["plan"]).name.startswith("plan-") and Path(done["plan"]).exists()
 
 
-@pytest.mark.parametrize("missing", ["brief.json"])
-def test_no_brief_is_an_error(tmp_path: Path, missing: str) -> None:
-    (tmp_path / "w").mkdir()
-    assert "error" in next_step(tmp_path / "w")
-
-
 def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
     d = brief(tmp_path)
+    (d / "brief.json").rename(d / "brief.v1.json")
+    assert "error" in next_step(d)
     (d / "brief.json").write_text(json.dumps({"brief": "x", "seconds": -5}), "utf8")
     assert "error" in next_step(d)
     (d / "brief.json").write_text(json.dumps({"brief": "x"}), "utf8")

@@ -64,11 +64,9 @@ class Slot(_Step):
     shows: str = Field(min_length=1, max_length=220)  # what the viewer sees, the on-screen words in quotes
 
 
-STEP_MODELS: dict[str, type[_Step]] = {"outline": Outline, "script": Script}
-
-
-def _inline(schema: dict[str, Any]) -> dict[str, Any]:
-    """The schema with its $defs inlined: Ollama turns it into a grammar, one plain schema is safest."""
+def schema_of(model: type[_Step]) -> dict[str, Any]:
+    """The model's schema with $defs inlined: Ollama turns it into a grammar, one plain schema is safest."""
+    schema = model.model_json_schema()
     defs = schema.pop("$defs", {})
 
     def sub(node: Any) -> Any:
@@ -80,10 +78,6 @@ def _inline(schema: dict[str, Any]) -> dict[str, Any]:
 
     out: dict[str, Any] = sub(schema)
     return out
-
-
-def schema_of(model: type[_Step]) -> dict[str, Any]:
-    return _inline(model.model_json_schema())
 
 
 def _obj(props: dict[str, Any]) -> dict[str, Any]:
@@ -109,13 +103,9 @@ def _research(project: Path) -> str:
 
 def _recent(project: Path) -> list[str]:
     """Sequence variants in the other projects' newest plans (no history file: the plans are the history)."""
-    plans = sorted(
-        (p for p in project.parent.glob("*/plan.json") if p.parent != project),
-        key=lambda p: p.stat().st_mtime,
-        reverse=True,
-    )[:HISTORY]
+    plans = [p for p in project.parent.glob("*/plan.json") if p.parent != project]
     out: list[str] = []
-    for p in plans:
+    for p in sorted(plans, key=lambda p: p.stat().st_mtime, reverse=True)[:HISTORY]:
         try:
             out += [s.get("sequence", "") for s in json.loads(p.read_text("utf8")).get("shots", [])]
         except (OSError, ValueError, AttributeError, TypeError):
