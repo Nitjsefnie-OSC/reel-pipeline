@@ -77,6 +77,20 @@ def test_a_short_total_is_advice_but_no_shots_is_refused() -> None:
         run(out, {"op": "remove", "shot": "s3"})
 
 
+def test_a_problem_already_in_the_plan_does_not_block_other_edits() -> None:
+    p = base()
+    p["shots"][1]["durSec"] = 0.3  # already too short
+    out = run(p, {"op": "set", "shot": "s1", "field": "say", "value": "fine"})
+    assert out["shots"][0]["say"] == "fine"
+
+
+def test_a_loosely_typed_input_is_reported_as_the_plans_fault() -> None:
+    p = base()
+    p["format"]["fps"] = "30"
+    with pytest.raises(PlanOpError, match="before any edit"):
+        run(p, {"op": "set", "shot": "s1", "field": "say", "value": "x"})
+
+
 def test_the_input_plan_is_never_changed() -> None:
     p = base()
     before = copy.deepcopy(p)
@@ -107,6 +121,8 @@ def test_a_stale_hash_is_a_conflict() -> None:
         {"op": "insert", "at": -1, "shot": shot("s9")},
         {"op": "insert", "at": 4, "shot": shot("s9")},
         {"op": "insert", "at": 0, "shot": shot("s9", layers=[])},  # unrenderable: no layers
+        {"op": "insert", "at": 0, "shot": {"layers": []}},  # no id
+        {"op": "insert", "at": 0, "shot": {"id": "s9", "layers": ["not a layer"]}},
         {"op": "set", "shot": "s1", "field": "durSec", "value": None},  # no length left
         {"op": "set", "shot": "s1", "field": "durBeats", "value": 4},  # beats without music.bpm
         {"op": "move", "shot": "s1", "to": True},  # strict: true is not an index
