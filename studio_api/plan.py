@@ -95,7 +95,7 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
         problems += [
             (s.id, "no-asset", f'{s.id}: block "{x.block}" needs an asset')
             for x in s.layers
-            if x.block in NEEDS_ASSET and not x.asset
+            if x.block in NEEDS_ASSET and not x.asset.strip()
         ]
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append((s.id, "length", f"{s.id}: give exactly one of durSec or durBeats"))

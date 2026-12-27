@@ -18,7 +18,8 @@
     {
       "id": "media.image",
       "params": { "push": 0.08 },
-      "asset": "a path under public/, e.g. library/backgrounds/coastal-road.jpg"
+      "needsAsset": true,
+      "assetNote": "a path under public/, e.g. library/backgrounds/coastal-road.jpg"
     }
   ]
 }

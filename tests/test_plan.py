@@ -198,8 +198,9 @@ def test_the_new_blocks_come_from_the_shared_list() -> None:
 
 
 def test_a_block_that_shows_an_asset_needs_one() -> None:
-    p = load_plan(plan(shots=[shot("s1", sec=6, layers=[{"block": "media.image"}])]))
-    assert plan_problems(p) == ['s1: block "media.image" needs an asset']
+    for layer in ({"block": "media.image"}, {"block": "media.image", "asset": "  "}):
+        p = load_plan(plan(shots=[shot("s1", sec=6, layers=[layer])]))
+        assert plan_problems(p) == ['s1: block "media.image" needs an asset']
 
 
 def test_unknown_blocks_are_reported() -> None:

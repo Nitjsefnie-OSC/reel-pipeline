@@ -152,13 +152,18 @@ const MediaImage: React.FC<BlockProps> = ({
   const frame = useCurrentFrame();
   const { push } = paramsOf<{ push: number }>("media.image", params);
   if (!asset) return null;
-  const scale = interpolate(frame, [0, durationInFrames], [1, 1 + push], {
-    extrapolateRight: "clamp",
-  });
+  const scale = interpolate(
+    frame,
+    [0, durationInFrames],
+    [1, 1 + Math.min(Math.max(push, 0), 0.5)],
+    {
+      extrapolateRight: "clamp",
+    },
+  );
   return (
     <AbsoluteFill style={{ overflow: "hidden" }}>
       <Img
-        src={/^https?:/.test(asset) ? asset : staticFile(asset)}
+        src={/^https?:/i.test(asset) ? asset : staticFile(asset)}
         style={{
           width: "100%",
           height: "100%",
