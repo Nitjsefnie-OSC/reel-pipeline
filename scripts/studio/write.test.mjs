@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { projectDir } from "./project.mjs";
+import { projectDir, writeJSON } from "./project.mjs";
 import { withRetries, write } from "./write.mjs";
 
 test("write saves each answer where the next step reads it, retries a failed call and stops at done", async () => {
@@ -92,4 +92,47 @@ test("write stops on the writer's error (a step failed its checks 3 times)", asy
     recursive: true,
     force: true,
   });
+});
+
+test("write takes an existing project's format and length; a 4xx is not retried", async () => {
+  const slug = `test-write-proj-${process.pid}`;
+  writeJSON(path.join(projectDir(slug), "project.json"), {
+    slug,
+    product: { url: "", info: "yawning facts" },
+    idea: "why we yawn",
+    format: "16:9",
+    seconds: 20,
+  });
+  let calls = 0;
+  try {
+    await assert.rejects(
+      write(slug, {
+        model: "nope",
+        next: () => ({
+          step: "outline",
+          file: "outline.json",
+          attempt: 1,
+          schema: {},
+        }),
+        ask: async () => {
+          calls++;
+          throw new Error("Ollama HTTP 404: model not found");
+        },
+        log: () => {},
+      }),
+      /404/,
+    );
+    const saved = JSON.parse(
+      fs.readFileSync(
+        path.join(projectDir(slug), "write", "brief.json"),
+        "utf8",
+      ),
+    );
+    assert.deepEqual(
+      [saved.aspect, saved.seconds, saved.brief, calls],
+      ["16:9", 20, "why we yawn\nyawning facts", 1],
+    );
+  } finally {
+    fs.rmSync(projectDir(slug), { recursive: true, force: true }); // the test's own scratch project
+  }
 });

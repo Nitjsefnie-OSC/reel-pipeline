@@ -572,7 +572,7 @@ async function main() {
       const slug = need(slugArg, "<slug>");
       await write(slug, {
         brief: args.brief === true ? "" : args.brief || "",
-        aspect: aspectArg(args.aspect) || "9:16",
+        aspect: aspectArg(args.aspect), // "" when not given: the project's format
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
         model: args.model || MODEL,

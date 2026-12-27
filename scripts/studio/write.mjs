@@ -37,12 +37,20 @@ export function nextStep(dir) {
 }
 
 /** fn() with up to `tries` tries, waiting 10 s, 20 s, … between them. */
-export async function withRetries(fn, { tries = 3, sleep, log } = {}) {
+export async function withRetries(
+  fn,
+  {
+    tries = 3,
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+    log = (m) => console.error(m),
+  } = {},
+) {
   for (let i = 1; ; i++) {
     try {
       return await fn();
     } catch (err) {
-      if (i >= tries) throw err;
+      // a 4xx (unknown model, bad schema) won't go away by waiting
+      if (i >= tries || /Ollama HTTP 4\d\d/.test(err.message)) throw err;
       log(
         `[write] model call failed (${err.message}); try ${i + 1} of ${tries}`,
       );
@@ -55,7 +63,7 @@ export async function write(
   slug,
   {
     brief = "",
-    aspect = "9:16",
+    aspect = "", // "": the project's format, else 9:16
     seconds = null,
     seed = "",
     model,
@@ -70,10 +78,18 @@ export async function write(
   slug = slugify(slug); // "Why We Yawn" finds the same project every time
   // A project made by `new` gives its idea and facts; a bare brief makes the project.
   const project = readJSON(path.join(projectDir(slug), "project.json"));
-  if (project)
+  if (project) {
     brief ||= [project.idea, project.product?.info].filter(Boolean).join("\n");
-  else if (brief) {
-    createProject({ info: brief, idea: brief, name: slug, format: aspect });
+    aspect ||= project.format;
+    seconds ||= project.seconds || null;
+  } else if (brief) {
+    createProject({
+      info: brief,
+      idea: brief,
+      name: slug,
+      format: aspect,
+      seconds: seconds || 0,
+    });
     log(`[write] new project ${slug}`);
   }
   const dir = path.join(projectDir(slug), "write");
@@ -86,7 +102,14 @@ export async function write(
     model = saved.model || model;
   } else if (!brief) {
     throw new Error(`no brief yet: run studio write ${slug} --brief "…"`);
-  } else writeJSON(briefFile, { brief, aspect, seconds, seed, model });
+  } else
+    writeJSON(briefFile, {
+      brief,
+      aspect: aspect || "9:16",
+      seconds,
+      seed,
+      model,
+    });
   const t0 = Date.now();
   for (let i = 0; i < STEPS_MAX; i++) {
     const req = next(dir);
