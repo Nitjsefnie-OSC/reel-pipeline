@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, JsonValue
 
 from studio_api.models import Approval, BuildRun, Storyboard
+from studio_api.plan import load_plan, plan_problems
 from studio_api.service import (
     API_PORT,
     ApprovalRequest,
@@ -205,6 +206,28 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 {html.escape(str(sh.sheet.get("notes", "")))}</p>
 <p><img id="sheet" src="{sh.src}" alt="storyboard sheet" style="max-width:100%;border:1px solid #ccc"></p>
 <p>The automatic checks below don't run on an image storyboard: look at it yourself.</p>"""
+        elif service.kind(slug) == "plan":  # the plan's shots, readably; plan_problems are what must be fixed
+            pv = service.get_plan(slug)
+            state, h, warnings = pv.state.value, pv.hash, list[str]()
+            must_fix = plan_problems(load_plan(pv.plan))
+            blocked = bool(must_fix)
+            rows = "".join(
+                "<tr>"
+                + "".join(
+                    f"<td>{html.escape(str(x))}</td>"
+                    for x in (
+                        s.id,
+                        s.say,
+                        ", ".join(layer.block for layer in s.layers),
+                        f"{s.dur_sec} s" if s.dur_sec is not None else f"{s.dur_beats} beats",
+                    )
+                )
+                + "</tr>"
+                for s in load_plan(pv.plan).shots
+            )
+            what = f"""<p>Plan <code>{h}</code> · state <b>{state}</b>.</p>
+<table border="1" cellpadding="4" style="border-collapse:collapse">
+<tr><th>shot</th><th>say</th><th>blocks</th><th>length</th></tr>{rows}</table>"""
         else:
             sb = service.get_storyboard(slug)
             c = service.check(slug)

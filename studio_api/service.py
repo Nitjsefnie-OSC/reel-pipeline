@@ -35,6 +35,8 @@ from studio_api.models import (
     to_json,
     write_text,
 )  # fmt: skip
+from studio_api.plan import load_plan, plan_problems
+from studio_api.plan_ops import plan_hash
 from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, AuditEvent, IllegalTransition, Refused, Store, Surface
 from studio_api.trace import Span, TraceSummary, read_spans, summarize
@@ -46,6 +48,13 @@ REVIEW_PAGE = ROOT / "scripts" / "studio" / "review-page.mjs"
 Stage = Literal["compose", "previews", "revise", "revise-catalog"]
 SHEET_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 STAGE_TIMEOUT = 3600  # seconds; a stage marker older than this was left by a crash
+Kind = Literal["storyboard", "plan", "sheet"]
+KIND_FILES: dict[Kind, str] = {"storyboard": "storyboard.json", "plan": "plan.json", "sheet": "sheet.json"}
+
+
+def _kind_of(folder: Path) -> Kind | None:
+    """The first of KIND_FILES the folder holds: a storyboard wins over a plan, a plan over a sheet."""
+    return next((k for k, name in KIND_FILES.items() if (folder / name).exists()), None)
 
 
 def _stage_running(folder: Path) -> bool:
@@ -131,7 +140,7 @@ def _write_json(path: Path, data: Any) -> None:
 
 class ProjectSummary(BaseModel):
     slug: str
-    kind: Literal["storyboard", "sheet"]  # a sheet is only reviewed: no get_storyboard, no build
+    kind: Kind  # a sheet is only reviewed: no get_storyboard, no build; a plan is read with get_plan
     state: ProjectState
 
 
@@ -148,6 +157,13 @@ class SheetView(BaseModel):
     hash: str
     sheet: dict[str, JsonValue]
     src: str  # the image as a data: URI, from the read that gave `hash`: what is shown is what is approved
+
+
+class PlanView(BaseModel):
+    slug: str
+    state: ProjectState
+    hash: str
+    plan: dict[str, JsonValue]  # the file as written: what plan_hash covers
 
 
 class AuditLog(BaseModel):
@@ -227,14 +243,28 @@ class Service:
 
     def _folder(self, slug: str) -> Path:
         folder = self.store.events_path(slug).parent  # events_path validates the slug
-        if not ((folder / "storyboard.json").exists() or (folder / "sheet.json").exists()):
+        if _kind_of(folder) is None:
             raise StudioError("NOT_FOUND", 404, f"no storyboard for project {slug!r}")
         return folder
 
+    def kind(self, slug: str) -> Kind:
+        kind = _kind_of(self._folder(slug))
+        assert kind is not None  # _folder refused a folder without one
+        return kind
+
     def is_sheet(self, slug: str) -> bool:
         """An image storyboard (sheet.json, #184): approved like a storyboard; nothing to check or build."""
-        folder = self._folder(slug)
-        return not (folder / "storyboard.json").exists()
+        return self.kind(slug) == "sheet"
+
+    def _plan(self, slug: str) -> tuple[dict[str, Any], str]:
+        """plan.json as written and its hash; refused unless it validates as a plan."""
+        path = self._folder(slug) / "plan.json"
+        try:
+            data = json.loads(path.read_text("utf8"))
+            load_plan(data)
+        except (OSError, ValueError) as e:  # ValidationError is a ValueError
+            raise StudioError("INVALID", 400, f"{slug}/plan.json is not a valid plan", str(e)[-2000:]) from e
+        return data, plan_hash(data)
 
     def _sheet(self, slug: str) -> tuple[Sheet, str, bytes]:
         folder = self._folder(slug)
@@ -245,10 +275,11 @@ class Service:
         return sheet, sheet_hash(sheet, image), image
 
     def _current_hash(self, slug: str) -> str | None:
-        """None for a sheet that can't be read: no approval covers it."""
-        if self.is_sheet(slug):
+        """None for a sheet or plan that can't be read: no approval covers it."""
+        kind = self.kind(slug)
+        if kind != "storyboard":
             try:
-                return self._sheet(slug)[1]
+                return self._sheet(slug)[1] if kind == "sheet" else self._plan(slug)[1]
             except (StudioError, OSError, ValueError):
                 return None
         return storyboard_hash(load(Storyboard, self._storyboard_path(slug)))
@@ -299,13 +330,9 @@ class Service:
         if not self.root.exists():
             return []
         return [
-            ProjectSummary(
-                slug=d.name,
-                kind="storyboard" if (d / "storyboard.json").exists() else "sheet",
-                state=self.store.state(d.name),
-            )
+            ProjectSummary(slug=d.name, kind=kind, state=self.store.state(d.name))
             for d in sorted(self.root.iterdir())
-            if SLUG.fullmatch(d.name) and ((d / "storyboard.json").exists() or (d / "sheet.json").exists())
+            if SLUG.fullmatch(d.name) and (kind := _kind_of(d)) is not None
         ]
 
     def get_storyboard(self, slug: str) -> StoryboardView:
@@ -323,6 +350,13 @@ class Service:
             f"data:{SHEET_TYPES[Path(sheet.image).suffix.lower()]};base64,{base64.b64encode(image).decode()}"
         )
         return SheetView(slug=slug, state=self.store.state(slug), hash=h, sheet=to_json(sheet), src=src)
+
+    def get_plan(self, slug: str) -> PlanView:
+        if self.kind(slug) != "plan":
+            raise StudioError("NOT_FOUND", 404, f"project {slug!r} is not a plan project")
+        self._sync(slug)
+        data, h = self._plan(slug)
+        return PlanView(slug=slug, state=self.store.state(slug), hash=h, plan=data)
 
     def check(self, slug: str, renderable: bool = True) -> CheckResult:
         """Everything that blocks approval (errors, blockers) and what only warns. renderable=False skips the
@@ -610,6 +644,18 @@ class Service:
             skipped: dict[str, JsonValue] = {"policy_skipped": "image storyboard"}
             self.store.apply(slug, "submit_for_review", actor, surface, skipped)
             return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
+        if self.kind(slug) == "plan":
+            self._sync(slug)
+
+            def renderable() -> None:
+                problems: list[JsonValue] = [*plan_problems(load_plan(self._plan(slug)[0]))]
+                if problems:
+                    raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
+
+            # shortcut: the policy judges storyboards only; a plan's say lines are not policy-checked yet
+            plan_payload: dict[str, JsonValue] = {"policy_skipped": "plan"}
+            self.store.apply(slug, "submit_for_review", actor, surface, plan_payload, effect=renderable)
+            return ApprovalRequest(state=self.store.state(slug), approve_url=approve_url(slug))
         path = self._storyboard_path(slug)
         self._sync(slug)
         payload: dict[str, JsonValue] = {}
@@ -633,19 +679,15 @@ class Service:
 
                 self.store.apply(slug, command, actor, surface, {"hash": seen_hash}, effect=person_only)
             return self._approve_sheet(slug, seen_hash, notes, actor, surface)
+        if self.kind(slug) == "plan":
+            return self._approve_plan(slug, seen_hash, notes, actor, surface, command)
         path = self._storyboard_path(slug)
         self._sync(slug)
         written: list[Approval] = []
         payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
 
         def effect() -> object:
-            if command == "approve_delegated":
-                grant = active_grant(self.root)
-                if grant is None:
-                    raise StudioError(
-                        "FORBIDDEN", 403, "no active delegation: a person approves on the approve page"
-                    )
-                payload["delegation"] = grant
+            self._delegated(command, payload)
             sb = load(Storyboard, path)
             if storyboard_hash(sb) != seen_hash:
                 raise StudioError("STALE", 409, "the storyboard changed since the page was opened; reload it")
@@ -663,6 +705,39 @@ class Service:
             )
             written.append(approval)
             return lambda: _write_json(path.parent / "approval.json", to_json(approval))
+
+        self.store.apply(slug, command, actor, surface, payload, effect=effect)
+        return written[0]
+
+    def _delegated(self, command: str, payload: dict[str, JsonValue]) -> None:
+        """An agent's approve needs a live grant, recorded on its event."""
+        if command != "approve_delegated":
+            return
+        grant = active_grant(self.root)
+        if grant is None:
+            raise StudioError("FORBIDDEN", 403, "no active delegation: a person approves on the approve page")
+        payload["delegation"] = grant
+
+    def _approve_plan(
+        self, slug: str, seen_hash: str, notes: str, actor: Actor, surface: Surface, command: str
+    ) -> Approval:
+        self._sync(slug)
+        written: list[Approval] = []
+        payload: dict[str, JsonValue] = {"notes": notes, "hash": seen_hash}
+
+        def effect() -> object:
+            self._delegated(command, payload)
+            data, h = self._plan(slug)
+            if h != seen_hash:
+                raise StudioError("STALE", 409, "the plan changed since the page was opened; reload it")
+            problems: list[JsonValue] = [*plan_problems(load_plan(data))]
+            if problems:
+                raise StudioError("CHECKS_FAILED", 409, f"fix {len(problems)} problem(s) first", problems)
+            now = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            by: Literal["human", "agent"] = "agent" if command == "approve_delegated" else "human"
+            approval = Approval(approved_at=now, hash=h, notes=notes, warnings=0, gaps=[], approved_by=by)
+            written.append(approval)
+            return lambda: _write_json(self._folder(slug) / "approval.json", to_json(approval))
 
         self.store.apply(slug, command, actor, surface, payload, effect=effect)
         return written[0]

@@ -83,7 +83,7 @@ class Inbox(App[None]):
     def describe(self, slug: str) -> str:
         try:
             state = self.service.store.state(slug)
-            policy = None if self.service.is_sheet(slug) else self.service.explain_policy(slug)
+            policy = None if self.service.kind(slug) != "storyboard" else self.service.explain_policy(slug)
             log = self.service.get_events(slug)
         except (Refused, ValueError) as exc:  # e.g. a storyboard that no longer parses: say so, stay open
             return f"{slug}: {studio_error(exc)}"

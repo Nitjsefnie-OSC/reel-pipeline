@@ -1,0 +1,94 @@
+"""Plan projects (issue #383): plan.json approved like a storyboard, by a person or under their delegation."""
+
+import json
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from test_plan import plan  # pytest puts tests/ on sys.path
+
+from studio_api.app import create_app
+from studio_api.delegation import grant
+from studio_api.delegation import main as delegation_main
+from studio_api.models import Approval, ProjectState, load
+from studio_api.plan_ops import plan_hash
+from studio_api.service import Service, StudioError
+from studio_api.store import IllegalTransition
+from studio_api.tui import Inbox
+
+P, TOKEN, BASE = "plan-demo", "t" * 32, "http://127.0.0.1:4318"
+PAGE = {"Origin": BASE, "Content-Type": "application/json", "X-Review-Token": TOKEN}
+
+
+@pytest.fixture
+def service(tmp_path: Path) -> Service:
+    (tmp_path / P).mkdir()
+    write(tmp_path, plan(project=P))
+    return Service(tmp_path)
+
+
+def write(root: Path, data: dict[str, object]) -> None:
+    (root / P / "plan.json").write_text(json.dumps(data), "utf8")
+
+
+def test_a_plan_project_is_listed_and_hashed(service: Service) -> None:
+    assert [(p.slug, p.kind) for p in service.list_projects()] == [(P, "plan")]
+    view = service.get_plan(P)
+    assert view.hash == plan_hash(plan(project=P)) and view.plan["project"] == P
+
+
+def test_an_unrenderable_plan_cannot_be_handed_in(service: Service) -> None:
+    write(service.root, plan(project=P, shots=[]))
+    with pytest.raises(StudioError) as e:
+        service.request_approval(P, "agent", "mcp")
+    assert e.value.code == "CHECKS_FAILED"
+    assert service.store.state(P) == ProjectState.DRAFTING
+
+
+def test_a_person_approves_the_plan_they_saw_and_an_edit_voids_it(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    with pytest.raises(IllegalTransition):
+        service.approve(P, h, "", "agent", "mcp")
+    with pytest.raises(StudioError) as e:
+        service.approve(P, "0" * 16, "", "human", "http")
+    assert e.value.code == "STALE"
+    approval = service.approve(P, h, "ok", "human", "http")
+    assert load(Approval, service.root / P / "approval.json").hash == approval.hash == h
+    assert service.store.state(P) == ProjectState.APPROVED
+    write(service.root, plan(project=P, drafted_by="someone else"))
+    assert service.get_plan(P).state == ProjectState.IN_REVIEW
+
+
+def test_an_agent_approves_only_under_a_live_delegation(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    with pytest.raises(StudioError, match="no active delegation"):
+        service.approve(P, h, "", "agent", "mcp", "approve_delegated")
+    grant(service.root, 1)
+    approval = service.approve(P, h, "", "agent", "mcp", "approve_delegated")
+    assert approval.approved_by == "agent" and approval.hash == h
+    assert service.store.events(P)[-1].payload["delegation"]
+
+
+def test_the_delegation_cli_approves_a_plan(service: Service, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("STUDIO_PROJECTS_DIR", str(service.root))
+    grant(service.root, 1)
+    assert delegation_main(["approve", P]) == 0
+    assert service.store.state(P) == ProjectState.APPROVED
+
+
+def test_the_inbox_describes_a_plan(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    assert "in_review" in Inbox(service).describe(P)
+
+
+def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None:
+    client = TestClient(create_app(service, TOKEN), base_url=BASE)
+    page = client.get(f"/approve/{P}").text
+    h = service.get_plan(P).hash
+    assert h in page and "<td>s1</td>" in page and "legacy." in page
+    assert '<button id="ok" onclick="approve()" >' in page
+    assert client.post(f"/api/projects/{P}/request-approval", headers=PAGE).status_code == 200
+    r = client.post(f"/api/projects/{P}/approve", content=json.dumps({"hash": h}), headers=PAGE)
+    assert r.status_code == 200 and r.json()["hash"] == h
