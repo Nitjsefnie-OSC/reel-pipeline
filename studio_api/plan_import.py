@@ -13,6 +13,14 @@ from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
 
 ASPECTS = ("9:16", "16:9", "1:1", "4:5")  # PlanFormat.aspect
 WORDS_PER_SEC = 2.5  # as scripts/studio/copy.mjs (a test keeps them equal)
+PLAN_KEYS = (
+    "project",
+    "draftedBy",
+    "findings",
+    "story",
+    "scenes",
+    "openQuestions",
+)  # storyboard keys a plan owns
 SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives in the block name
 
 
@@ -46,6 +54,7 @@ def storyboard_to_plan(sb: dict[str, Any], aspect: str) -> dict[str, Any]:
         "story": sb["story"],
         "shots": shots,
         "openQuestions": sb["openQuestions"],
+        "legacyStoryboard": {k: v for k, v in sb.items() if k not in PLAN_KEYS},  # e.g. "version", if present
     }
 
 
@@ -54,7 +63,10 @@ def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
     for shot in plan["shots"]:
         layers = shot.get("layers", [])
         legacy: dict[str, Any] = layers[0] if len(layers) == 1 else {"block": ""}
-        if not legacy["block"].startswith("legacy.") or not str(shot["id"]).isdigit():
+        sid = str(shot["id"])
+        if not legacy["block"].startswith("legacy.") or not (
+            sid.isascii() and sid.isdigit() and sid == str(int(sid))
+        ):
             raise ValueError(
                 f"shot {shot['id']} is not a storyboard scene: needs a numeric id and one legacy layer"
             )
@@ -62,9 +74,9 @@ def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
         if clash:
             raise ValueError(f"shot {shot['id']}: params must not hold {sorted(clash)} (the shot owns them)")
         scene = {
-            "id": int(shot["id"]),
-            "say": shot["say"],
-            "proves": shot["proves"],
+            "id": int(sid),
+            "say": shot.get("say", ""),
+            "proves": shot.get("proves", ""),
             "scene": legacy["block"].removeprefix("legacy."),
             **legacy.get("params", {}),
         }
@@ -72,11 +84,11 @@ def plan_to_storyboard(plan: dict[str, Any]) -> dict[str, Any]:
             scene["beat"] = shot["beat"]
         scenes.append(scene)
     return {
-        "version": 1,
+        **plan.get("legacyStoryboard", {}),
         "project": plan["project"],
-        "draftedBy": plan["draftedBy"],
+        "draftedBy": plan.get("draftedBy", ""),
         "findings": plan["findings"],
         "story": plan["story"],
         "scenes": scenes,
-        "openQuestions": plan["openQuestions"],
+        "openQuestions": plan.get("openQuestions", []),
     }

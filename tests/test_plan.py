@@ -223,6 +223,16 @@ def test_a_storyboard_round_trips_with_the_same_hash() -> None:
     assert storyboard_hash(plan_to_storyboard(p)) == storyboard_hash(sb)
 
 
+def test_a_storyboard_without_a_version_key_round_trips() -> None:
+    from studio_api.models import storyboard_hash
+    from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
+
+    sb = json.loads(FIXTURE.read_text("utf8"))
+    del sb["version"]
+    back = plan_to_storyboard(storyboard_to_plan(sb, aspect="9:16"))
+    assert "version" not in back and storyboard_hash(back) == storyboard_hash(sb)
+
+
 def test_an_edited_voice_line_reaches_the_storyboard() -> None:
     from studio_api.plan_import import plan_to_storyboard, storyboard_to_plan
 
@@ -239,6 +249,8 @@ def test_an_edited_voice_line_reaches_the_storyboard() -> None:
     [
         lambda shot: shot["layers"].append({"block": "legacy.stat"}),  # two layers
         lambda shot: shot.update(id="s2"),  # not numeric
+        lambda shot: shot.update(id="01"),  # would clash with "1"
+        lambda shot: shot.update(id="²"),  # isdigit() but not int()
         lambda shot: shot.update(layers=[]),
         lambda shot: shot["layers"][0]["params"].update(say="x"),  # params clash with the shot
     ],

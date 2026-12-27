@@ -96,12 +96,14 @@ def import_storyboard(path: Path, aspect: str | None) -> int:
             known += [json.loads(project.read_text("utf8")).get("format")] if project.exists() else []
             aspect = next((a for a in known if a in ASPECTS), "9:16")
         data = storyboard_to_plan(sb, aspect)
-        load_plan(data)  # refuse to write a plan that does not validate
+        notes = plan_problems(load_plan(data))  # the schema must pass; layout notes are shown, not fatal
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"cannot import {path}: {type(e).__name__}: {e}")
         return 2
     with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
         f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    for n in notes:  # e.g. a short script: lengths are an estimate until the voice is measured
+        print(f"note: {n}")
     print(f"{out} ({aspect})")
     return 0
 

@@ -149,6 +149,9 @@ class Plan(_File):
     story: Story
     shots: list[Shot]
     open_questions: list[str] = []
+    legacy_storyboard: dict[
+        str, JsonValue
+    ] = {}  # an imported storyboard's other top-level keys, kept as found
 
 
 class Sheet(_File):

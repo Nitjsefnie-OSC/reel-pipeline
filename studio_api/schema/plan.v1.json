@@ -388,6 +388,14 @@
       },
       "title": "Openquestions",
       "type": "array"
+    },
+    "legacyStoryboard": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "default": {},
+      "title": "Legacystoryboard",
+      "type": "object"
     }
   },
   "required": [
