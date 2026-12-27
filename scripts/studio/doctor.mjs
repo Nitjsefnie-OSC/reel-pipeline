@@ -17,6 +17,7 @@ import { ROOT } from "./project.mjs";
 import { API_PORT, EMBED_MODEL, MODEL } from "./config.mjs";
 import { FLUX_FILES } from "./models.mjs";
 import { OLLAMA } from "./ollama.mjs";
+import { describeHardware, detectHardware } from "./hardware.mjs";
 
 const WIN = process.platform === "win32";
 const PY = path.join(
@@ -326,19 +327,15 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     );
   }
 
-  const gpu = run("nvidia-smi", [
-    "--query-gpu=name,memory.total",
-    "--format=csv,noheader,nounits",
-  ]);
-  const vram = gpu.ok ? Number(gpu.out.split("\n")[0].split(",")[1]) / 1024 : 0;
+  const hw = detectHardware();
   add(
     "optional",
-    "NVIDIA GPU, 8 GB VRAM (the tested setup)",
-    vram >= 7.5,
-    gpu.ok
-      ? `${gpu.out.split("\n")[0].split(",")[0].trim()}, ${vram.toFixed(1)} GB`
-      : "no NVIDIA GPU found",
-    "Less VRAM works slower or without images: see README.md, Hardware and platforms",
+    "Graphics (NVIDIA 8 GB is the tested setup)",
+    hw.profile === "cuda" && hw.gpu.vramGB >= 7.5,
+    describeHardware(hw),
+    hw.profile === "cpu"
+      ? "No graphics card for images: videos use the scene catalog and the library (README.md, Hardware and platforms)"
+      : "Prepared but not yet tested here, or less VRAM: see README.md, Hardware and platforms",
   );
 
   const chrome = findBrowser();

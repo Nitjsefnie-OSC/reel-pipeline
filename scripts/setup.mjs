@@ -6,7 +6,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { Readable } from "node:stream";
@@ -25,10 +24,16 @@ import {
   writerFor,
 } from "./studio/models.mjs";
 import { EMBED_MODEL, MODEL } from "./studio/config.mjs";
+import {
+  describeHardware,
+  detectHardware,
+  torchPackages,
+} from "./studio/hardware.mjs";
 import { ROOT } from "./studio/project.mjs";
 
 const WIN = process.platform === "win32";
 const MAC = process.platform === "darwin";
+const HW = detectHardware();
 const YES = process.argv.includes("--yes");
 const venvPy = (dir) =>
   path.join(dir, WIN ? "Scripts" : "bin", WIN ? "python.exe" : "python");
@@ -138,34 +143,19 @@ async function download(url, dest, gb) {
 const pipReq = (py, req) =>
   run("uv", ["pip", "install", "--python", py, "-r", req]);
 
-function torchArgs(py) {
-  const base = ["pip", "install", "--python", py];
-  if (has("nvidia-smi", ["-L"]))
-    return [
-      ...base,
-      "torch==2.6.0+cu124",
-      "torchaudio==2.6.0+cu124",
-      "torchvision==0.21.0+cu124", // pinned here, so ComfyUI's unpinned torchvision can't swap in a CPU torch
-      "--index-url",
-      "https://download.pytorch.org/whl/cu124",
-    ];
-  return [...base, "torch==2.6.0", "torchaudio==2.6.0", "torchvision==0.21.0"];
-}
+const torchArgs = (py) => [
+  "pip",
+  "install",
+  "--python",
+  py,
+  ...torchPackages(HW.profile),
+];
 
 /** ComfyUI's own Python, found like pipeline/assets.py does: its venv (either layout) or the portable build's. */
 function comfyPython(dir) {
   const cands = [".venv", "venv"].map((v) => venvPy(path.join(dir, v)));
   cands.push(path.join(dir, "..", "python_embeded", "python.exe"));
   return cands.find((c) => fs.existsSync(c)) || cands[0];
-}
-
-function vramGB() {
-  const r = spawnSync(
-    "nvidia-smi",
-    ["--query-gpu=memory.total", "--format=csv,noheader,nounits"],
-    { encoding: "utf8" },
-  );
-  return r.status === 0 ? Number(r.stdout.split("\n")[0]) / 1024 : 0;
 }
 
 /** Stop setup with a reason (where the full tool can't run, or a step needs the person first). */
@@ -182,6 +172,7 @@ async function main() {
     );
   }
   console.log(`✓ Node.js ${process.versions.node}`);
+  console.log(`✓ This computer: ${describeHardware(HW)}`);
   if (MAC && process.arch === "x64") {
     stop(
       "An Intel Mac can't run the voice and images (PyTorch 2.6 has no build for it): use the mini-studio (README.md, Hardware).",
@@ -237,7 +228,7 @@ async function main() {
   const chosen = process.env.STUDIO_MODEL;
   const writer = chosen
     ? { model: chosen, gb: 0 }
-    : writerFor({ vramGB: vramGB(), ramGB: os.totalmem() / 2 ** 30, mac: MAC });
+    : writerFor({ vramGB: HW.gpu?.vramGB || 0, ramGB: HW.ramGB, mac: MAC });
   if (!writer) {
     stop(
       "Under 6 GB of memory the full studio won't run: use the mini-studio (README.md, Hardware).",
@@ -322,7 +313,9 @@ async function main() {
   if (
     !comfy.found &&
     (await ask(
-      `Install ComfyUI (the image engine) into ${comfy.dir}? Videos without generated images work without it.`,
+      HW.profile === "cpu"
+        ? `No graphics card for images was found, so each image would take minutes. Install ComfyUI (the image engine) into ${comfy.dir} anyway? Videos from the scene catalog work without it.`
+        : `Install ComfyUI (the image engine) into ${comfy.dir}? Videos without generated images work without it.`,
     ))
   ) {
     if (!has("git"))

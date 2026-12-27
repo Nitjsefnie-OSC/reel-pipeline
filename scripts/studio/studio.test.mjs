@@ -3346,3 +3346,64 @@ test("doctor counts the render browser only when the download finished", async (
   assert.equal(renderBrowserReady(dir), true);
   assert.equal(renderBrowserReady(path.join(dir, "missing")), false);
 });
+
+test("hardware profiles: each card and system gets the right profile and PyTorch build, without the hardware", async () => {
+  const h = await import("./hardware.mjs");
+  // Real output from the tested laptop (Ryzen built-in graphics + RTX 3070 Ti).
+  const win = `[{"Name":"AMD Radeon(TM) Graphics","AdapterRAM":536870912},{"Name":"NVIDIA GeForce RTX 3070 Ti Laptop GPU","AdapterRAM":4293918720}]`;
+  const fake = (outs) => (cmd) => ({
+    status: outs[cmd] ? 0 : 1,
+    stdout: outs[cmd] || "",
+  });
+  const at = (platform, arch, outs, ramGB = 16) =>
+    h.detectHardware({ run: fake(outs), platform, arch, ramGB });
+
+  const nv = at("win32", "x64", {
+    "nvidia-smi": "NVIDIA GeForce RTX 3070 Ti Laptop GPU, 8192\n",
+    powershell: win,
+  });
+  assert.equal(nv.profile, "cuda");
+  assert.equal(nv.gpu.vramGB, 8);
+  assert.match(h.torchPackages("cuda").join(" "), /\+cu124 .*whl\/cu124/);
+
+  const amdWin = at("win32", "x64", { powershell: win }); // no NVIDIA driver: the built-in Radeon
+  assert.equal(amdWin.gpu.vendor, "amd");
+  assert.equal(amdWin.profile, "cpu", "no ROCm PyTorch on Windows");
+
+  const rocm = at("linux", "x64", {
+    "rocm-smi": `{"card0":{"Card series":"Radeon RX 7900 XTX","VRAM Total Memory (B)":"25753026560"}}`,
+  });
+  assert.deepEqual(
+    [rocm.profile, rocm.gpu.name, Math.round(rocm.gpu.vramGB)],
+    ["rocm", "Radeon RX 7900 XTX", 24],
+  );
+  assert.match(
+    h.torchPackages("rocm").join(" "),
+    /\+rocm6\.2\.4 .*whl\/rocm6\.2\.4/,
+  );
+
+  const amdNoRocm = at("linux", "x64", {
+    lspci:
+      "03:00.0 VGA compatible controller: Advanced Micro Devices, Inc. [AMD/ATI] Navi 31 [Radeon RX 7900 XTX]",
+  });
+  assert.deepEqual([amdNoRocm.gpu.vendor, amdNoRocm.profile], ["amd", "cpu"]);
+
+  const mac = at("darwin", "arm64", {}, 24);
+  assert.deepEqual([mac.profile, mac.gpu.vramGB], ["mps", 24]);
+  assert.deepEqual(h.torchPackages("mps"), [
+    "torch==2.6.0",
+    "torchaudio==2.6.0",
+    "torchvision==0.21.0",
+  ]);
+
+  const arc = at("win32", "x64", {
+    powershell: `{"Name":"Intel(R) Arc(TM) A770 Graphics","AdapterRAM":4293918720}`,
+  });
+  assert.equal(arc.profile, "xpu");
+
+  const none = at("linux", "x64", {});
+  assert.deepEqual([none.gpu, none.profile], [null, "cpu"]);
+  assert.match(h.torchPackages("cpu").join(" "), /\+cpu .*whl\/cpu/);
+  assert.match(h.describeHardware(none), /processor only/);
+  assert.equal(h.parseRocmSmi("not json"), null);
+});
