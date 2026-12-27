@@ -11,23 +11,18 @@ OUTLINE, SCRIPT = STUB["outline"], STUB["script"]
 PROMISE = OUTLINE["core_promise"]
 
 
-def brief(tmp: Path, text: str = "a 30-second doodle-style explainer: why do we yawn?") -> Path:
+def brief(tmp: Path, text: str = STUB["brief"]["brief"]) -> Path:
     d = tmp / "yawn" / "write"
     d.mkdir(parents=True)
-    (d / "brief.json").write_text(
-        json.dumps({"brief": text, "aspect": "9:16", "seconds": 30, "seed": "s1", "model": "stub"}), "utf8"
-    )
+    (d / "brief.json").write_text(json.dumps({**STUB["brief"], "brief": text}), "utf8")
     return d
 
 
 def answer(req: dict[str, Any]) -> Any:
     """A stub model: valid output for each step's schema."""
-    step = req["step"]
-    if step == "outline":
-        return OUTLINE
-    if step == "script":
-        return SCRIPT
-    if step == "choose":
+    if req["step"] in ("outline", "script"):
+        return STUB[req["step"]]
+    if req["step"] == "choose":
         return {k: v["enum"][0] for k, v in req["schema"]["properties"].items()}
     return {k: {"shows": f"doodle for {k.split('.')[1]}"} for k in req["schema"]["properties"]}  # slots
 
@@ -68,6 +63,12 @@ def test_schemas_come_from_models_and_constrain_choices(tmp_path: Path) -> None:
     choose = next_step(d)["schema"]["properties"]
     for key, role in zip(choose, ["hook", "proof", "close"], strict=True):
         assert choose[key]["enum"] and all(role in SEQUENCES[s].fits for s in choose[key]["enum"])
+    for pick in (0, -1):  # a redone choose step gets its own variants
+        (d / "choose.json").write_text(json.dumps({k: v["enum"][pick] for k, v in choose.items()}), "utf8")
+        assert next_step(d)["step"] == "slots"
+        assert json.loads((d / "variants.json").read_text("utf8"))["picks"] == [
+            v["enum"][pick] for v in choose.values()
+        ]
 
 
 def test_resume_skips_finished_steps_and_bad_output_is_kept_and_retried(tmp_path: Path) -> None:

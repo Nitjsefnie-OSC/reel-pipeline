@@ -144,15 +144,11 @@ class _Run:
             return None, {"error": f"{step}: {len(bad)} answers failed their checks; last: {error}"}
         return None, {"attempt": len(bad) + 1, "error_before": error}
 
-    def request(
-        self, step: str, retry: dict[str, Any], prompt: str, schema: dict[str, Any]
-    ) -> dict[str, Any]:
+    def request(self, step: str, retry: dict[str, Any], prompt: str, schema: Any) -> dict[str, Any]:
         if "error" in retry:
             return retry
         if retry["error_before"]:
-            prompt += (
-                f"\n\nYour last answer was rejected: {retry['error_before']}\nAnswer again, fixing that."
-            )
+            prompt += f"\n\nYour last answer was rejected: {retry['error_before']}\nAnswer again, fixed."
         return {
             "step": step,
             "file": f"{step}.json",
@@ -254,7 +250,7 @@ def next_step(folder: Path) -> dict[str, Any]:
         return run.request(
             "slots",
             retry,
-            f"Video: {run.brief.brief}\nFor each shot, write `shows`: one sentence of what the viewer sees, "
+            f"Video: {run.facts.strip()}\nFor each shot, write `shows`: one sentence of what one sees, "
             "about THIS video's topic. The layout says only how the shot moves; fill it with this topic's "
             'things, never the layout\'s example words. Put the on-screen words in double quotes ("..."), '
             "at most 6 words, adding to the voice line, never repeating it.\n" + lines,
@@ -268,15 +264,19 @@ def next_step(folder: Path) -> dict[str, Any]:
 def _variants(run: _Run, picks: list[str]) -> list[tuple[str, str]]:
     """variants.json: the code's pick per beat, saved so a resumed run keeps it whatever the history does."""
     f = run.dir / "variants.json"
-    if f.exists():
-        return [(a, b) for a, b in json.loads(f.read_text("utf8"))]
+    try:  # only for the same picks: a redone choose step picks again
+        saved = json.loads(f.read_text("utf8"))
+        if saved["picks"] == picks:
+            return [(a, b) for a, b in saved["variants"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        pass  # none yet, or unreadable: pick again
     recent = _recent(run.dir.parent)
     out: list[tuple[str, str]] = []
     for seq in picks:
         var = pick_variant(SEQUENCES[seq], run.brief.seed or run.dir.parent.name, recent)
         recent.append(f"{seq}/{var}")  # the same sequence twice in one video gets another variant
         out.append((seq, var))
-    f.write_text(json.dumps(out), "utf8")
+    f.write_text(json.dumps({"picks": picks, "variants": out}), "utf8")
     return out
 
 

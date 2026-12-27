@@ -1,4 +1,11 @@
 {
+  "brief": {
+    "brief": "a 30-second doodle-style explainer: why do we yawn?",
+    "aspect": "9:16",
+    "seconds": 30,
+    "seed": "s1",
+    "model": "stub"
+  },
   "outline": {
     "core_promise": "Yawning cools your brain",
     "audience": "curious people",
