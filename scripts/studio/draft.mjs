@@ -100,11 +100,13 @@ export const systemPrompt = (fmt) =>
 const LOOK_SCENES = { game: ["phone-screen", "end-card", "object-3d"] };
 export const lookScenes = (look) => LOOK_SCENES[look] || null;
 
+// Scenes that always generate an image are left out when this computer can't generate images.
 const inLook = (look) => (s) =>
-  !look ||
-  (lookScenes(look) ? lookScenes(look).includes(s.id) : s.family === look);
+  (!s.needsImages || hasImageGenerator()) &&
+  (!look ||
+    (lookScenes(look) ? lookScenes(look).includes(s.id) : s.family === look));
 
-function catalogText(look) {
+export function catalogText(look) {
   return CATALOG.scenes
     .filter(inLook(look))
     .map(
@@ -315,12 +317,11 @@ export async function draft(
     look = "",
     drafts = 1,
     log = (m) => process.stderr.write(`${m}\n`),
-    imageGenerator = hasImageGenerator,
   } = {},
 ) {
   const project = loadProject(slug);
   // Without an image generator, new scenes can't be built: stay with the catalog so Approve never leads to a failed build.
-  if (!catalogOnly && !imageGenerator()) {
+  if (!catalogOnly && !hasImageGenerator()) {
     catalogOnly = true;
     log(
       "[draft] no image generator (ComfyUI) found: using the scene catalog and the library. Install ComfyUI (npm run setup) for new images.",

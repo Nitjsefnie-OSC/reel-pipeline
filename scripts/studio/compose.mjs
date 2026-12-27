@@ -464,7 +464,7 @@ export function dropInventedCode(screen, researchText) {
 
 /** Problems new on-screen text can't fix: script-wide errors, and footage that is missing or the wrong one. */
 export const NOT_TEXT =
-  /^(script: |footage \S+ (file )?is |"phone-screen" needs |set "footage" |"shows" mentions |'src' public\/.* does not exist|requires 'src': a screen recording)/;
+  /^(script: |footage \S+ (file )?is |"phone-screen" needs |set "footage" |"shows" mentions |'src' public\/.* does not exist|requires 'src': a screen recording|needs a generated image)/;
 
 /** The factProblems message for a number the research doesn't have. */
 const INVENTED = /^"[^"]+" in ".*\) is not in the research$/s; // s: the text may hold a line break

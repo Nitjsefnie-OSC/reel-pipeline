@@ -133,13 +133,17 @@ export function findComfy() {
   return { dir, candidates, found: fs.existsSync(path.join(dir, "main.py")) };
 }
 
-/** Can this machine generate images? STUDIO_IMAGES (1/true/yes/on or 0/false/no/off) decides; otherwise whether ComfyUI is installed. */
+/** Can this machine generate images? STUDIO_IMAGES (1/true/yes/y/on or 0/false/no/n/off) decides; otherwise whether a ComfyUI folder is found. */
 export function hasImageGenerator() {
   const v = String(process.env.STUDIO_IMAGES || "")
     .trim()
     .toLowerCase();
-  if (["1", "true", "yes", "on"].includes(v)) return true;
-  if (["0", "false", "no", "off"].includes(v)) return false;
+  if (["1", "true", "yes", "y", "on"].includes(v)) return true;
+  if (["0", "false", "no", "n", "off"].includes(v)) return false;
+  if (v)
+    process.stderr.write(
+      `STUDIO_IMAGES=${v} is not yes or no: checking for ComfyUI instead\n`,
+    );
   return findComfy().found;
 }
 

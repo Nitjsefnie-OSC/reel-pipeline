@@ -3409,3 +3409,25 @@ test("STUDIO_IMAGES reads the usual yes and no words", async () => {
     else process.env.STUDIO_IMAGES = before;
   }
 });
+
+test("without an image generator the writer never sees scenes that always generate an image", async () => {
+  const { catalogText } = await import("./draft.mjs");
+  const { NOT_TEXT } = await import("./compose.mjs");
+  const before = process.env.STUDIO_IMAGES;
+  try {
+    process.env.STUDIO_IMAGES = "0";
+    const off = catalogText("");
+    assert.doesNotMatch(off, /^- (type-sky|sky-rail|customizer-split) /m);
+    assert.match(off, /^- end-card /m);
+    process.env.STUDIO_IMAGES = "1";
+    assert.match(catalogText(""), /^- type-sky /m);
+  } finally {
+    if (before === undefined) delete process.env.STUDIO_IMAGES;
+    else process.env.STUDIO_IMAGES = before;
+  }
+  assert.match(
+    "needs a generated image, and no image generator (ComfyUI) is installed",
+    NOT_TEXT,
+    "rewriting text can't fix it",
+  );
+});

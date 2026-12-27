@@ -1,5 +1,5 @@
 {
-  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (sky opener, desktop windows, mascot, lockup outro). 'reel' = the older vertical-reel look: usable only after it is restyled to match. 'app' = real footage of a mobile app (the project's FOOTAGE list).",
+  "_about": "What each existing scene can honestly SHOW. The storyboard writer picks a scene only when it can show the scene's proof shot; otherwise it marks the scene fit=\"new\" and describes the missing scene (a gap). 'cloud-os' = the gold launch-video look (sky opener, desktop windows, mascot, lockup outro). 'reel' = the older vertical-reel look: usable only after it is restyled to match. 'app' = real footage of a mobile app (the project's FOOTAGE list). needsImages: the scene always generates an image, so it is hidden when no image generator (ComfyUI) is installed.",
   "scenes": [
     {
       "id": "sky-opener",
@@ -93,6 +93,7 @@
     {
       "id": "customizer-split",
       "family": "cloud-os",
+      "needsImages": true,
       "shows": "Left: a dark app window with a grid of labelled avatar tiles (one AI avatar image, recoloured) and a sidebar. Right: a 3-line headline assembling.",
       "proves": "Choosing among many items (agents, courses, templates) and a 3-part headline.",
       "cannotShow": "What the items do; tiles are small and labels hard to read.",
@@ -106,6 +107,7 @@
     {
       "id": "sky-rail",
       "family": "cloud-os",
+      "needsImages": true,
       "shows": "Three glass cards (icon + title + subtitle) sliding over a sky clip.",
       "proves": "Three short benefit statements or numbers, as captions.",
       "cannotShow": "Proof of those benefits.",
@@ -286,6 +288,7 @@
     {
       "id": "type-sky",
       "family": "metaphor",
+      "needsImages": true,
       "minSec": 2.4,
       "shows": "Hook: a painted dreamy sky (generated) with one short question typed word by word in big white type. A {chip} in the line becomes an inline glass pill with the product mark and name.",
       "proves": "Opens on the viewer's problem or desire as a question, and names the product in the same breath. Use it as scene 1 (before or instead of the title card).",
