@@ -240,6 +240,7 @@ function dropChangedFrames(dir, manifestPath) {
     return; // no manifest: an interrupted first run, kit3d.py resumes it
   }
   for (const [name, size] of Object.entries(recorded)) {
+    if (!/^\d+\.png$/.test(name)) continue; // never a path outside the clip folder
     const file = path.join(dir, name);
     if (fs.existsSync(file) && fs.statSync(file).size !== size)
       fs.rmSync(file, { force: true });
