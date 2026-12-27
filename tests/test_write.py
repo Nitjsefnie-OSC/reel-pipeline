@@ -95,20 +95,14 @@ def test_variants_differ_from_other_projects_recent_plans(tmp_path: Path) -> Non
     assert a.isdisjoint(b)  # same seed, same choices: the history still changes every variant
 
 
-def test_existing_plan_is_never_overwritten(tmp_path: Path) -> None:
-    d = brief(tmp_path)
-    (d.parent / "plan.json").write_text("{}", "utf8")
-    done, _ = run(d)
-    assert (d.parent / "plan.json").read_text("utf8") == "{}"
-    assert Path(done["plan"]).name.startswith("plan-") and Path(done["plan"]).exists()
-
-
 def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
     d = brief(tmp_path)
     (d / "brief.json").rename(d / "brief.v1.json")
     assert "error" in next_step(d)
     (d / "brief.json").write_text(json.dumps({"brief": "x", "seconds": -5}), "utf8")
     assert "error" in next_step(d)
+    for sec in (6, 45.5):  # any length the brief allows fits the outline schema
+        assert next_step(brief(tmp_path / str(sec)))["schema"]["properties"]["target_sec"]["minimum"] <= sec
     (d / "brief.json").write_text(json.dumps({"brief": "x"}), "utf8")
     (d.parent / "research").mkdir()
     (d.parent / "research" / "index.json").write_text('{"sources": [{"kind": "user"}]}', "utf8")
@@ -119,16 +113,18 @@ def test_bad_inputs_give_an_error_line_not_a_traceback(tmp_path: Path) -> None:
     assert run(d)[0]["done"]
 
 
-def test_empty_slot_text_is_retried_and_a_finished_run_answers_the_same(tmp_path: Path) -> None:
+def test_blank_slot_is_retried_plan_json_kept_and_a_finished_run_answers_the_same(tmp_path: Path) -> None:
     d = brief(tmp_path)
+    (d.parent / "plan.json").write_text("{}", "utf8")
     tries = {"n": 0}
 
     def model(req: dict[str, Any]) -> Any:
         if req["step"] == "slots" and not tries["n"]:
             tries["n"] = 1
-            return {k: {"shows": ""} for k in req["schema"]["properties"]}
+            return {k: {"shows": " "} for k in req["schema"]["properties"]}
         return answer(req)
 
     done, steps = run(d, model)
     assert steps.count("slots") == 2 and (d / "slots.bad-1.json").exists()
-    assert next_step(d) == done and not list(d.parent.glob("plan-*.json"))
+    assert (d.parent / "plan.json").read_text("utf8") == "{}" and Path(done["plan"]).name.startswith("plan-")
+    assert next_step(d) == done and len(list(d.parent.glob("plan-*.json"))) == 1

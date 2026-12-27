@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems
@@ -52,16 +52,20 @@ class Outline(_Step):
     hook: str
     tone: str
     cta: str
-    target_sec: int = Field(ge=8, le=180)
+    target_sec: float = Field(ge=6, le=180)  # as Brief.seconds
     beats: list[Beat] = Field(min_length=3, max_length=6)
 
 
 class Script(_Step):
-    lines: list[Annotated[str, Field(min_length=1)]]  # one spoken line per beat; the count is set per run
+    lines: list[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+    ]  # one spoken line per beat; the count is set per run
 
 
 class Slot(_Step):
-    shows: str = Field(min_length=1, max_length=220)  # what the viewer sees, the on-screen words in quotes
+    shows: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=220)
+    ]  # what the viewer sees, the on-screen words in quotes
 
 
 def schema_of(model: type[_Step]) -> dict[str, Any]:
@@ -161,12 +165,12 @@ class _Run:
 
 def next_step(folder: Path) -> dict[str, Any]:
     """The next model request for this write/ folder, or {"done": True, ...} once plan.json is written."""
-    if (folder / "done.json").is_file():  # finished: the same answer, not another plan
-        done: dict[str, Any] = json.loads((folder / "done.json").read_text("utf8"))
-        return done
     try:
+        if (folder / "done.json").is_file():  # finished: the same answer, not another plan
+            done: dict[str, Any] = json.loads((folder / "done.json").read_text("utf8"))
+            return {**done}  # TypeError when it is not an object
         run = _Run(folder)
-    except (OSError, ValueError) as e:  # pydantic's ValidationError is a ValueError
+    except (OSError, ValueError, TypeError) as e:  # pydantic's ValidationError is a ValueError
         return {"error": f"cannot start from {folder}: {e}"}
     seconds = run.brief.seconds
 
