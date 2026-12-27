@@ -1,0 +1,31 @@
+{
+  "id": "cta-close",
+  "title": "Restate, name, act: repeat the promise and end on the call to action",
+  "fits": ["close"],
+  "variants": [
+    {
+      "id": "swap",
+      "shots": [
+        {"slot": "promise", "block": "legacy.word-swap", "durBeats": 6, "transitionIn": "cut", "camera": "float"},
+        {"slot": "product", "block": "legacy.end-card", "durBeats": 8, "transitionIn": "white-flash", "camera": "pull"},
+        {"slot": "mark", "block": "legacy.logo-draw", "durBeats": 8, "transitionIn": "dissolve", "camera": "none"}
+      ]
+    },
+    {
+      "id": "tiles",
+      "shots": [
+        {"slot": "promise", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "cut", "camera": "float"},
+        {"slot": "steps", "block": "legacy.checklist", "durBeats": 6, "transitionIn": "whip-up", "camera": "push"},
+        {"slot": "product", "block": "legacy.end-card", "durBeats": 8, "transitionIn": "dissolve", "camera": "pull"}
+      ]
+    },
+    {
+      "id": "orb",
+      "shots": [
+        {"slot": "promise", "block": "legacy.orb-agents", "durBeats": 6, "transitionIn": "cut", "camera": "float"},
+        {"slot": "line", "block": "legacy.word-swap", "durBeats": 6, "transitionIn": "orb-zoom", "camera": "push"},
+        {"slot": "mark", "block": "legacy.logo-draw", "durBeats": 8, "transitionIn": "white-flash", "camera": "none"}
+      ]
+    }
+  ]
+}

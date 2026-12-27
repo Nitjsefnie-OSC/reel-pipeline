@@ -1,0 +1,31 @@
+{
+  "id": "terminal-demo",
+  "title": "Command, result, number: the product working in real use",
+  "fits": ["proof"],
+  "variants": [
+    {
+      "id": "clip",
+      "shots": [
+        {"slot": "command", "block": "legacy.terminal", "durBeats": 8, "transitionIn": "cut", "camera": "push"},
+        {"slot": "result", "block": "legacy.clip", "durBeats": 8, "transitionIn": "blur-swipe", "camera": "float"},
+        {"slot": "number", "block": "legacy.stat", "durBeats": 6, "transitionIn": "white-flash", "camera": "punch"}
+      ]
+    },
+    {
+      "id": "file",
+      "shots": [
+        {"slot": "command", "block": "legacy.terminal", "durBeats": 8, "transitionIn": "cut", "camera": "push"},
+        {"slot": "file", "block": "legacy.file-meter", "durBeats": 8, "transitionIn": "zoom", "camera": "push"},
+        {"slot": "claim", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "dissolve", "camera": "float"}
+      ]
+    },
+    {
+      "id": "steps",
+      "shots": [
+        {"slot": "command", "block": "legacy.terminal", "durBeats": 8, "transitionIn": "cut", "camera": "push"},
+        {"slot": "steps", "block": "legacy.checklist", "durBeats": 8, "transitionIn": "whip-left", "camera": "none"},
+        {"slot": "result", "block": "legacy.clip", "durBeats": 8, "transitionIn": "blur-swipe", "camera": "float"}
+      ]
+    }
+  ]
+}

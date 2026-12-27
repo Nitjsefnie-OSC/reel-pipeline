@@ -1,0 +1,23 @@
+{
+  "id": "before-after-proof",
+  "title": "Before, after, number: show the change, then measure it",
+  "fits": ["proof"],
+  "variants": [
+    {
+      "id": "stat",
+      "shots": [
+        {"slot": "before-after", "block": "legacy.split", "durBeats": 8, "transitionIn": "cut", "camera": "none"},
+        {"slot": "number", "block": "legacy.stat", "durBeats": 6, "transitionIn": "white-flash", "camera": "punch"},
+        {"slot": "claim", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "dissolve", "camera": "float"}
+      ]
+    },
+    {
+      "id": "checklist",
+      "shots": [
+        {"slot": "before-after", "block": "legacy.split", "durBeats": 8, "transitionIn": "cut", "camera": "none"},
+        {"slot": "steps", "block": "legacy.checklist", "durBeats": 8, "transitionIn": "whip-left", "camera": "push"},
+        {"slot": "number", "block": "legacy.stat", "durBeats": 6, "transitionIn": "white-flash", "camera": "punch"}
+      ]
+    }
+  ]
+}

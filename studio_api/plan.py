@@ -19,6 +19,7 @@ from typing import Any
 
 from studio_api.blocks import BLOCKS
 from studio_api.models import Plan, to_json
+from studio_api.sequences import known
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
@@ -89,6 +90,8 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
             for x in s.layers
             if x.block not in BLOCKS
         ]
+        if s.sequence and not known(s.sequence):
+            problems.append((s.id, "unknown-sequence", f'{s.id}: unknown sequence "{s.sequence}"'))
         if (s.dur_sec is None) == (s.dur_beats is None):
             problems.append((s.id, "length", f"{s.id}: give exactly one of durSec or durBeats"))
             continue

@@ -1,0 +1,102 @@
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from test_plan import FINDINGS, STORY  # pytest puts tests/ on sys.path
+
+from studio_api.blocks import MIN_SEC
+from studio_api.plan import load_plan, problem_list
+from studio_api.sequences import SEQUENCES, Sequence, expand, load_library, pick_variant
+
+SEQ = {
+    "id": "demo",
+    "title": "Demo",
+    "fits": ["proof"],
+    "variants": [
+        {"id": v, "shots": [{"slot": f"s{i}", "block": "legacy.stat", "durBeats": 4} for i in range(3)]}
+        for v in "abc"
+    ],
+}
+
+
+def write(tmp: Path, *seqs: dict[str, Any]) -> Path:
+    for i, s in enumerate(seqs):
+        (tmp / f"{i}.json").write_text(json.dumps(s), "utf8")
+    return tmp
+
+
+def test_seed_library_loads() -> None:
+    assert len(SEQUENCES) >= 6
+    for seq in SEQUENCES.values():
+        assert 2 <= len(seq.variants) <= 3
+        for v in seq.variants:
+            for s in v.shots:  # at 120 bpm (0.5 s a beat) every shot is long enough for its scene
+                assert s.dur_beats * 0.5 >= MIN_SEC.get(s.block.removeprefix("legacy."), 0), (seq.id, v.id)
+
+
+@pytest.mark.parametrize(
+    ("change", "error"),
+    [
+        ({"variants": SEQ["variants"][:1]}, "at least 2"),
+        ({"variants": [SEQ["variants"][0], SEQ["variants"][0]]}, "variant ids"),
+        ({"fits": ["intro"]}, "fits"),
+    ],
+)
+def test_sequence_model_refuses(change: dict[str, Any], error: str) -> None:
+    with pytest.raises(ValueError, match=error):
+        Sequence.model_validate({**SEQ, **change})
+
+
+def test_library_refuses_duplicates_and_unknown_blocks(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match='duplicate sequence id "demo"'):
+        load_library(write(tmp_path, SEQ, SEQ))
+    bad = json.loads(json.dumps(SEQ))
+    bad["variants"][1]["shots"][0]["block"] = "legacy.nope"
+    other = tmp_path / "other"
+    other.mkdir()
+    with pytest.raises(ValueError, match=r'demo/b: unknown block "legacy\.nope"'):
+        load_library(write(other, bad))
+
+
+def test_pick_variant_is_seeded_and_avoids_recent() -> None:
+    seq = Sequence.model_validate(SEQ)
+    assert {pick_variant(seq, 7, []) for _ in range(5)} == {pick_variant(seq, 7, [])}
+    assert len({pick_variant(seq, n, []) for n in range(30)}) == 3  # the seed spreads the choice
+    assert pick_variant(seq, 7, ["demo/a", "demo/b"]) == "c"
+    assert pick_variant(seq, 7, ["demo/a", "demo/b", "demo/c"]) == pick_variant(seq, 7, [])
+
+
+def plan(shots: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "project": "p",
+        "format": {"aspect": "9:16"},
+        "music": {"bpm": 120},
+        "findings": FINDINGS,
+        "story": STORY,
+        "shots": shots,
+    }
+
+
+def test_expand_gives_plan_shots() -> None:
+    seq = next(iter(SEQUENCES.values()))
+    v = seq.variants[0]
+    slots = {s.slot: {"line": f"{s.slot} text"} for s in v.shots}
+    shots = expand(seq.id, v.id, slots)
+    assert [s["sequence"] for s in shots] == [f"{seq.id}/{v.id}"] * len(v.shots)
+    assert shots[0]["layers"][0]["params"]["line"] == f"{v.shots[0].slot} text"
+    assert problem_list(load_plan(plan(shots)), length=False) == []
+    with pytest.raises(ValueError, match="slot"):
+        expand(seq.id, v.id, {**slots, "extra": {}})
+    with pytest.raises(KeyError):
+        expand(seq.id, "zz", slots)
+
+
+def test_unknown_sequence_is_a_problem() -> None:
+    layers = [{"block": "legacy.stat"}]
+    shots = [
+        {"id": "1", "durSec": 3, "layers": layers, "sequence": "nope/a"},
+        {"id": "2", "durSec": 3, "layers": layers, "sequence": f"{next(iter(SEQUENCES))}/zz"},
+    ]
+    kinds = [(shot, kind) for shot, kind, _ in problem_list(load_plan(plan(shots)), length=False)]
+    assert kinds == [("1", "unknown-sequence"), ("2", "unknown-sequence")]

@@ -1,0 +1,23 @@
+{
+  "id": "desktop-tour",
+  "title": "Desktop, detail, proof: walk through the product where it lives",
+  "fits": ["proof", "payoff"],
+  "variants": [
+    {
+      "id": "notes",
+      "shots": [
+        {"slot": "desktop", "block": "legacy.spatial-desktop", "durBeats": 8, "transitionIn": "cut", "camera": "float"},
+        {"slot": "detail", "block": "legacy.notes-highlight", "durBeats": 6, "transitionIn": "zoom", "camera": "push"},
+        {"slot": "number", "block": "legacy.stat", "durBeats": 6, "transitionIn": "white-flash", "camera": "punch"}
+      ]
+    },
+    {
+      "id": "files",
+      "shots": [
+        {"slot": "desktop", "block": "legacy.spatial-desktop", "durBeats": 8, "transitionIn": "cut", "camera": "float"},
+        {"slot": "files", "block": "legacy.finder-info", "durBeats": 8, "transitionIn": "zoom", "camera": "push"},
+        {"slot": "file", "block": "legacy.file-meter", "durBeats": 8, "transitionIn": "dissolve", "camera": "push"}
+      ]
+    }
+  ]
+}

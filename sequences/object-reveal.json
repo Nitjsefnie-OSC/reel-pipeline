@@ -1,0 +1,31 @@
+{
+  "id": "object-reveal",
+  "title": "Object, what it carries, line: reveal the product as one hero object",
+  "fits": ["hook", "payoff"],
+  "variants": [
+    {
+      "id": "orb",
+      "shots": [
+        {"slot": "object", "block": "legacy.mascot-orb", "durBeats": 6, "transitionIn": "none", "camera": "push"},
+        {"slot": "carries", "block": "legacy.orb-agents", "durBeats": 6, "transitionIn": "orb-zoom", "camera": "float"},
+        {"slot": "line", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "dissolve", "camera": "pull"}
+      ]
+    },
+    {
+      "id": "clay",
+      "shots": [
+        {"slot": "object", "block": "legacy.object-line", "durBeats": 6, "transitionIn": "none", "camera": "float"},
+        {"slot": "parts", "block": "legacy.word-swap", "durBeats": 6, "transitionIn": "macro-pull", "camera": "push"},
+        {"slot": "line", "block": "legacy.tile-line", "durBeats": 6, "transitionIn": "dissolve", "camera": "float"}
+      ]
+    },
+    {
+      "id": "model",
+      "shots": [
+        {"slot": "object", "block": "legacy.object-3d", "durBeats": 6, "transitionIn": "none", "camera": "float"},
+        {"slot": "carries", "block": "legacy.orb-agents", "durBeats": 6, "transitionIn": "zoom", "camera": "push"},
+        {"slot": "line", "block": "legacy.word-swap", "durBeats": 6, "transitionIn": "white-flash", "camera": "pull"}
+      ]
+    }
+  ]
+}
