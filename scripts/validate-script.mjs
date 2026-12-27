@@ -1023,18 +1023,29 @@ function validateScriptFile(filePath) {
           errors.push(
             `${label} (product-assemble) 'clip' must be a folder under public/build/blender/.`,
           );
-        for (const k of ["fps", "first", "last"])
+        if (
+          scene.fps !== undefined &&
+          !(typeof scene.fps === "number" && scene.fps > 0)
+        )
+          errors.push(
+            `${label} (product-assemble) 'fps' must be a number above 0 (set at build time).`,
+          );
+        for (const k of ["first", "last"])
           if (
             scene[k] !== undefined &&
-            !(
-              typeof scene[k] === "number" &&
-              Number.isFinite(scene[k]) &&
-              scene[k] >= 0
-            )
+            !(Number.isInteger(scene[k]) && scene[k] >= 0)
           )
             errors.push(
-              `${label} (product-assemble) '${k}' must be a number (set at build time).`,
+              `${label} (product-assemble) '${k}' must be a whole frame number (set at build time).`,
             );
+        if (scene.clip !== undefined && scene.last === undefined)
+          errors.push(
+            `${label} (product-assemble) 'last' must be set with 'clip'.`,
+          );
+        else if (scene.last < (scene.first ?? 0))
+          errors.push(
+            `${label} (product-assemble) 'last' must not be before 'first'.`,
+          );
         break;
       default:
         break;

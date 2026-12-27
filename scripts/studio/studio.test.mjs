@@ -2645,6 +2645,13 @@ test("the validator accepts a product-assemble scene and rejects bad fields", ()
     "\n",
   );
   assert.match(notGlb, /'src'/);
+  for (const frames of [
+    { first: 50, last: 10 },
+    { last: 119.5 },
+    { last: undefined },
+    { fps: 0 },
+  ])
+    assert.match(check({ ...ok, ...frames }).errors.join("\n"), /'(last|fps)'/);
 });
 
 test("full-screen gameplay carries the brand from the start, only with a real logo", async () => {
