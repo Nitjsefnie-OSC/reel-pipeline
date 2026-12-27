@@ -273,6 +273,9 @@ def test_import_takes_the_storyboards_aspect_and_fails_cleanly(tmp_path: Path) -
     plan_json = json.loads((tmp_path / "plan.json").read_text("utf8"))
     assert plan_json["format"]["aspect"] == data["story"]["format"] == "16:9"
     (tmp_path / "plan.json").rename(tmp_path / "plan.v0.json")
+    (tmp_path / "project.json").write_text("{broken", "utf8")  # not read: the storyboard has an aspect
+    assert subprocess.run(run, capture_output=True).returncode == 0
+    (tmp_path / "plan.json").rename(tmp_path / "plan.v1.json")
     for args in ([str(sb), "16x9"], [str(tmp_path / "missing.json")]):
         out = subprocess.run([*run[:-1], *args], capture_output=True, text=True)
         assert out.returncode == 2 and "cannot import" in out.stdout and "Traceback" not in out.stderr
@@ -283,6 +286,8 @@ def test_import_writes_plan_json_and_never_overwrites(tmp_path: Path) -> None:
     sb = tmp_path / "storyboard.json"
     sb.write_text(FIXTURE.read_text("utf8"), "utf8")
     run = [sys.executable, "-m", "studio_api.plan", "import", str(sb)]
+    usage = subprocess.run([sys.executable, "-m", "studio_api.plan", "nope"], capture_output=True, text=True)
+    assert "import <storyboard.json>" in usage.stdout
     assert subprocess.run(run, capture_output=True).returncode == 0
     first = (tmp_path / "plan.json").read_text("utf8")
     load_plan(json.loads(first))

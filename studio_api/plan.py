@@ -1,6 +1,8 @@
 """plan.json: load (migrating older versions) and check the edit plan.
 
-python -m studio_api.plan check <plan.json>    prints the problems; exits 1 when there are any
+python -m studio_api.plan check <plan.json>    prints the problems; exit 1 if there are any, 2 if unreadable
+python -m studio_api.plan import <storyboard.json> [aspect]
+    writes plan.json beside it (never over one); aspect defaults to the storyboard's, then project.json's
 """
 
 from __future__ import annotations
@@ -81,8 +83,22 @@ def plan_problems(plan: Plan) -> list[str]:
     return problems
 
 
+def _aspect_of(sb: dict[str, Any], project: Path) -> str:
+    """The storyboard's aspect, else project.json's (read only then; a broken one is skipped), else 9:16."""
+    from studio_api.plan_import import ASPECTS
+
+    own = sb.get("story", {}).get("format")
+    if own in ASPECTS:
+        return str(own)
+    try:
+        theirs = json.loads(project.read_text("utf8")).get("format")
+    except (OSError, ValueError, AttributeError):
+        theirs = None
+    return str(theirs) if theirs in ASPECTS else "9:16"
+
+
 def import_storyboard(path: Path, aspect: str | None) -> int:
-    from studio_api.plan_import import ASPECTS, storyboard_to_plan
+    from studio_api.plan_import import storyboard_to_plan
 
     out = path.with_name("plan.json")
     if out.exists():
@@ -90,18 +106,14 @@ def import_storyboard(path: Path, aspect: str | None) -> int:
         return 2
     try:
         sb = json.loads(path.read_text("utf8"))
-        if aspect is None:  # the storyboard's own aspect, then the project's, then vertical
-            project = path.with_name("project.json")
-            known = [sb.get("story", {}).get("format")]
-            known += [json.loads(project.read_text("utf8")).get("format")] if project.exists() else []
-            aspect = next((a for a in known if a in ASPECTS), "9:16")
+        aspect = aspect or _aspect_of(sb, path.with_name("project.json"))
         data = storyboard_to_plan(sb, aspect)
         notes = plan_problems(load_plan(data))  # the schema must pass; layout notes are shown, not fatal
+        with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
+            f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         print(f"cannot import {path}: {type(e).__name__}: {e}")
         return 2
-    with out.open("x", encoding="utf8", newline="\n") as f:  # "x": fails if it appeared meanwhile
-        f.write(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
     for n in notes:  # e.g. a short script: lengths are an estimate until the voice is measured
         print(f"note: {n}")
     print(f"{out} ({aspect})")
