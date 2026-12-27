@@ -249,7 +249,8 @@ export const Figure: React.FC<{
   const open = talking
     ? Math.max(0, Math.sin(t * 15) * 0.6 + Math.sin(t * 6.3 + seed) * 0.4)
     : -1;
-  const blink = (frame + seed * 37) % 110 < 3;
+  // offset so frame 0 (poster, thumbnail) has open eyes; the seed keeps figures out of step
+  const blink = (frame + 50 + seed * 37) % 110 < 3;
   return (
     <g>
       {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -11)}
@@ -328,7 +329,13 @@ export const CharacterLayer: React.FC<{
       <g
         transform={`translate(${f(c.x * width)},${f(c.y * height)}) scale(${c.facing === "left" ? -k : k},${k})`}
       >
-        <Figure look={look} c={c} t={frame / fps} frame={frame} />
+        <Figure
+          look={look}
+          c={c}
+          t={frame / fps}
+          frame={frame}
+          seed={Math.round(c.x * 997)}
+        />
       </g>
     </svg>
   );
