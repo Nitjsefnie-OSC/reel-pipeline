@@ -6,7 +6,7 @@ import { projectDir } from "./project.mjs";
 import { withRetries, write } from "./write.mjs";
 
 test("write saves each answer where the next step reads it, retries a failed call and stops at done", async () => {
-  const slug = `_test-write-${process.pid}`;
+  const slug = `test-write-${process.pid}`;
   const dir = path.join(projectDir(slug), "write");
   const steps = [
     {
@@ -19,6 +19,7 @@ test("write saves each answer where the next step reads it, retries a failed cal
     },
     { done: true, plan: "plan.json", problems: [] },
   ];
+  const steps0 = { ...steps[0] };
   const calls = [];
   let fail = 1;
   try {
@@ -47,6 +48,16 @@ test("write saves each answer where the next step reads it, retries a failed cal
       JSON.parse(fs.readFileSync(path.join(dir, "brief.json"), "utf8")).brief,
       "why do we yawn?",
     );
+    assert.ok(fs.existsSync(path.join(projectDir(slug), "project.json"))); // a bare brief makes the project
+    const models = [];
+    await write(slug, {
+      model: "other",
+      next: () =>
+        models.length ? { done: true, plan: "p", problems: [] } : steps0,
+      ask: async (model) => models.push(model) && "{}",
+      log: () => {},
+    });
+    assert.deepEqual(models, ["stub"]); // a resumed run keeps the model it started with
   } finally {
     fs.rmSync(projectDir(slug), { recursive: true, force: true }); // the test's own scratch project
   }
@@ -69,14 +80,14 @@ test("withRetries gives up after 3 tries and reports the last error", async () =
 
 test("write stops on the writer's error (a step failed its checks 3 times)", async () => {
   await assert.rejects(
-    write(`_test-write-err-${process.pid}`, {
+    write(`test-write-err-${process.pid}`, {
       brief: "x",
       next: () => ({ error: "script: 3 answers failed" }),
       log: () => {},
     }),
     /3 answers failed/,
   );
-  fs.rmSync(projectDir(`_test-write-err-${process.pid}`), {
+  fs.rmSync(projectDir(`test-write-err-${process.pid}`), {
     recursive: true,
     force: true,
   });

@@ -9,9 +9,15 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { generate } from "./ollama.mjs";
-import { projectDir, ROOT } from "./project.mjs";
+import {
+  createProject,
+  projectDir,
+  readJSON,
+  ROOT,
+  writeJSON,
+} from "./project.mjs";
 
-const STEPS_MAX = 12; // 5 steps, retries included, end well below this
+const STEPS_MAX = 16; // 5 steps (outline, script, choose, slots, fix) x 3 tries, then one more to finish
 
 /** The next request from studio_api.write (a JSON line), whatever its exit code. */
 export function nextStep(dir) {
@@ -59,18 +65,29 @@ export async function write(
     log = (m) => console.error(m),
   } = {},
 ) {
+  brief = brief.trim();
+  // A project made by `new` gives its idea and facts; a bare brief makes the project.
+  const project = readJSON(path.join(projectDir(slug), "project.json"));
+  if (project)
+    brief ||= [project.idea, project.product?.info].filter(Boolean).join("\n");
+  else if (brief)
+    slug = createProject({
+      info: brief,
+      idea: brief,
+      name: slug,
+      format: aspect,
+    }).slug;
   const dir = path.join(projectDir(slug), "write");
   const briefFile = path.join(dir, "brief.json");
-  if (!fs.existsSync(briefFile)) {
-    if (!brief)
-      throw new Error(`no brief yet: run studio write ${slug} --brief "…"`);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(
-      briefFile,
-      JSON.stringify({ brief, aspect, seconds, seed, model }, null, 2),
+  const saved = readJSON(briefFile);
+  if (saved) {
+    log(
+      `[write] resuming with ${briefFile} (its brief, model and length; other flags are ignored)`,
     );
-  } else if (brief)
-    log(`[write] ${briefFile} exists: resuming with that brief`);
+    model = saved.model || model;
+  } else if (!brief) {
+    throw new Error(`no brief yet: run studio write ${slug} --brief "…"`);
+  } else writeJSON(briefFile, { brief, aspect, seconds, seed, model });
   const t0 = Date.now();
   for (let i = 0; i < STEPS_MAX; i++) {
     const req = next(dir);
@@ -86,7 +103,9 @@ export async function write(
         ask(model, req.system, req.prompt, { json: req.schema, timeoutMin }),
       { sleep, log },
     );
-    fs.writeFileSync(path.join(dir, req.file), out);
+    const file = path.join(dir, req.file);
+    fs.writeFileSync(`${file}.tmp`, out); // then renamed: a crash mid-write leaves no cut-off answer
+    fs.renameSync(`${file}.tmp`, file);
     log(
       `[write] ${req.step} (try ${req.attempt}) ${((Date.now() - t) / 1000).toFixed(1)} s`,
     );
