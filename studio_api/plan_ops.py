@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, TypeAdapter, ValidationError
 
 from studio_api.models import Plan, storyboard_hash
-from studio_api.plan import load_plan
+from studio_api.plan import load_plan, migrate_plan, plan_problems
 
 
 class PlanOpError(ValueError):
@@ -28,7 +28,7 @@ def plan_hash(plan: dict[str, Any]) -> str:
 
 
 class _Op(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)  # "2" and true are not indexes
 
 
 class Set(_Op):
@@ -130,19 +130,20 @@ def apply_ops(plan: dict[str, Any], ops: list[dict[str, Any]], base_hash: str) -
     if plan_hash(plan) != base_hash:
         raise PlanConflict("the plan changed since it was read: reload it and redo the edit")
     try:
-        load_plan(plan)
+        out = migrate_plan(copy.deepcopy(plan))  # edits work on the current version of the plan
+        load_plan(out)
     except ValueError as e:
         raise PlanOpError(f"the plan is invalid before any edit: {e}") from e
     try:
         parsed = OPS.validate_python(ops)
     except ValidationError as e:
         raise PlanOpError(f"bad operation: {e}") from e
-    out = copy.deepcopy(plan)
     for op in parsed:
         _apply(out["shots"], op)
-    try:
-        load_plan(out)  # the result must still be a valid plan, with the types it is saved with:
-        Plan.model_validate(out, strict=True)  # strict: "3" is not a number and true is not 1
-    except ValueError as e:  # ValidationError and PlanVersionError are ValueErrors
+    try:  # the result must be valid with the types it is saved with ("3" is not a number, true is not 1)
+        problems = plan_problems(Plan.model_validate(out, strict=True), length=False)
+    except ValueError as e:  # ValidationError is a ValueError
         raise PlanOpError(f"the edit makes an invalid plan: {e}") from e
+    if problems:  # unrenderable; the total-length check stays advice while editing
+        raise PlanOpError(f"the edit makes an unrenderable plan: {'; '.join(problems)}")
     return out

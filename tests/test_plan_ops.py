@@ -70,6 +70,13 @@ def test_an_invalid_input_plan_is_an_op_error() -> None:
         run(p, {"op": "remove", "shot": "s2"})
 
 
+def test_a_short_total_is_advice_but_no_shots_is_refused() -> None:
+    out = run(base(), {"op": "remove", "shot": "s1"}, {"op": "remove", "shot": "s2"})  # 2 s of a 6 s target
+    assert [s["id"] for s in out["shots"]] == ["s3"]
+    with pytest.raises(PlanOpError, match="no shots"):
+        run(out, {"op": "remove", "shot": "s3"})
+
+
 def test_the_input_plan_is_never_changed() -> None:
     p = base()
     before = copy.deepcopy(p)
@@ -99,6 +106,11 @@ def test_a_stale_hash_is_a_conflict() -> None:
         {"op": "move", "shot": "s1", "to": 3},
         {"op": "insert", "at": -1, "shot": shot("s9")},
         {"op": "insert", "at": 4, "shot": shot("s9")},
+        {"op": "insert", "at": 0, "shot": shot("s9", layers=[])},  # unrenderable: no layers
+        {"op": "set", "shot": "s1", "field": "durSec", "value": None},  # no length left
+        {"op": "set", "shot": "s1", "field": "durBeats", "value": 4},  # beats without music.bpm
+        {"op": "move", "shot": "s1", "to": True},  # strict: true is not an index
+        {"op": "setParam", "shot": "s1", "layer": 0.0, "key": "k", "value": 1},
     ],
 )
 def test_a_bad_op_changes_nothing(bad: dict[str, Any]) -> None:
