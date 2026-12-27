@@ -17,6 +17,7 @@ export type PlanShot = {
   sequence?: string;
   transitionIn?: string; // only "cut" so far
   proves?: string;
+  audio?: string; // the shot's voice line, a path under public/ (studio_api.plan_timing)
 };
 
 export type Plan = {

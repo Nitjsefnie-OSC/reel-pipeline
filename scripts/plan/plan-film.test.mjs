@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canvasFor, planTiming } from "../../src/plan/timing.ts";
+import { canvasFor, planTiming, voiceCues } from "../../src/plan/timing.ts";
 import { legacyBlockIds, lookupBlock } from "../../src/plan/registry.ts";
 
 const shot = (id, dur) => ({ id, layers: [], ...dur });
@@ -86,4 +86,37 @@ test("every catalog scene is a legacy block; lookup ignores inherited keys", () 
   assert.equal(lookupBlock(registry, "legacy.new"), null); // a scene still to be built
   assert.equal(lookupBlock(registry, "constructor"), null);
   assert.equal(lookupBlock(registry, "toString"), null);
+});
+
+test("voice cues: each shot's own audio starts with the shot; silent shots and URLs get none", () => {
+  const plan = {
+    format: { aspect: "9:16", fps: 30 },
+    shots: [
+      { ...shot("a", { durSec: 1 }), audio: "build/plan-voice/t/line-00.wav" },
+      shot("b", { durSec: 2 }),
+      { ...shot("c", { durSec: 1 }), audio: "build/plan-voice/t/line-02.wav" },
+    ],
+  };
+  assert.deepEqual(voiceCues(plan), [
+    {
+      id: "a",
+      from: 0,
+      durationInFrames: 30,
+      src: "build/plan-voice/t/line-00.wav",
+    },
+    {
+      id: "c",
+      from: 90,
+      durationInFrames: 30,
+      src: "build/plan-voice/t/line-02.wav",
+    },
+  ]);
+  assert.throws(
+    () =>
+      voiceCues({
+        ...plan,
+        shots: [{ ...shot("x", { durSec: 1 }), audio: "https://e.x/a.wav" }],
+      }),
+    /public\//,
+  );
 });

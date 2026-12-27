@@ -2,12 +2,15 @@ import React from "react";
 import {
   AbsoluteFill,
   type CalculateMetadataFunction,
+  Audio,
+  Sequence,
   Series,
+  staticFile,
   useVideoConfig,
 } from "remotion";
 import { waitForFonts } from "../fonts";
 import { Block } from "./blocks";
-import { canvasFor, planFps, planTiming } from "./timing";
+import { canvasFor, planFps, planTiming, voiceCues } from "./timing";
 import type { Plan, PlanFilmProps } from "./types";
 
 /** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order
@@ -44,6 +47,17 @@ export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
           );
         })}
       </Series>
+      {voiceCues(plan).map((cue) => (
+        <Sequence
+          key={`voice-${cue.id}-${cue.from}`}
+          name={`Voice ${cue.id}`}
+          from={cue.from}
+          durationInFrames={cue.durationInFrames}
+          layout="none"
+        >
+          <Audio src={staticFile(cue.src)} />
+        </Sequence>
+      ))}
     </AbsoluteFill>
   );
 };

@@ -45,3 +45,18 @@ export function planTiming(plan: Pick<Plan, "format" | "music" | "shots">): {
   });
   return { shots, durationInFrames: Math.max(1, from) };
 }
+
+export type VoiceCue = ShotRange & { src: string };
+
+/** Each spoken shot's voice file (shot.audio, a path under public/ from `studio_api.plan_timing`), starting with its shot. */
+export function voiceCues(
+  plan: Pick<Plan, "format" | "music" | "shots">,
+): VoiceCue[] {
+  const { shots } = planTiming(plan);
+  return plan.shots.flatMap((shot, i) => {
+    if (!shot.audio) return [];
+    if (/^[a-z]+:|^[\\/]/i.test(shot.audio))
+      throw new Error(`shot ${shot.id}: audio must be a path under public/`);
+    return [{ ...shots[i], src: shot.audio }];
+  });
+}
