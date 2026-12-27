@@ -137,6 +137,22 @@
         "position": "bottom",
         "wordsPerLine": 4
       }
+    },
+    {
+      "id": "diagram.flow",
+      "params": {
+        "steps": ["Idea", "Plan", "Video"],
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
+    },
+    {
+      "id": "diagram.process",
+      "params": {
+        "steps": ["Write the idea", "Approve the plan", "Render"],
+        "ink": "#1C1C1E",
+        "accent": "#8E8E93"
+      }
     }
   ]
 }

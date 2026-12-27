@@ -21,6 +21,7 @@ import {
 } from "./char2d/scene";
 import type { ResolvedScene } from "../types";
 import shared from "./blocks.json";
+import { type DiagramProps, Flow, Process } from "./diagrams";
 import { KaraokeCaption, type KaraokeParams } from "./KaraokeCaption";
 import { legacyBlockIds, lookupBlock, sameIds, withDefaults } from "./registry";
 import type { PlanAspect, ShotWord } from "./types";
@@ -213,6 +214,15 @@ const Karaoke: React.FC<BlockProps> = (props) => (
   />
 );
 
+const diagram =
+  (id: string, Diagram: React.FC<DiagramProps>): React.FC<BlockProps> =>
+  ({ params, durationInFrames }) => (
+    <Diagram
+      p={paramsOf<DiagramProps["p"]>(id, params)}
+      durationInFrames={durationInFrames}
+    />
+  );
+
 const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.solid": SolidBg,
   "bg.gradient": GradientBg,
@@ -227,6 +237,8 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "bg.paper": ParamsBlock("bg.paper", PaperLayer),
   "fx.doodle": ParamsBlock("fx.doodle", DoodleLayer),
   "caption.karaoke": Karaoke,
+  "diagram.flow": diagram("diagram.flow", Flow),
+  "diagram.process": diagram("diagram.process", Process),
 };
 sameIds(
   shared.blocks.map((b) => b.id),

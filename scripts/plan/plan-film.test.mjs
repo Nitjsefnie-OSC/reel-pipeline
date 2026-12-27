@@ -144,6 +144,8 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
     "char.doodle",
     "char.silhouette",
     "char.stickman",
+    "diagram.flow",
+    "diagram.process",
     "fx.doodle",
     "media.image",
     "prop.icon",
