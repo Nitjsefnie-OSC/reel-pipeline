@@ -11,7 +11,8 @@ import os
 import sys
 from typing import Any
 
-# Apple Silicon: run an op on the processor when Metal lacks it, instead of failing.
+# Apple Silicon: run an op on the processor when Metal lacks it, instead of failing. torch reads this when it is
+# imported, so import this module before torch.
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
 
@@ -23,20 +24,27 @@ def _torch(torch_mod: Any | None) -> Any:
     return torch
 
 
+def _available(torch: Any, device: str) -> bool:
+    if device == "cpu":
+        return True
+    if device == "mps":
+        backend = getattr(getattr(torch, "backends", None), "mps", None)
+    else:
+        backend = getattr(torch, device, None)
+    return backend is not None and bool(backend.is_available())
+
+
 def pick_device(torch_mod: Any | None = None) -> str:
+    torch = _torch(torch_mod)
     forced = os.environ.get("STUDIO_TORCH_DEVICE", "").strip().lower()
     if forced in ("cuda", "mps", "xpu", "cpu"):
-        return forced
-    torch = _torch(torch_mod)
-    if torch.cuda.is_available():
-        return "cuda"
-    mps = getattr(getattr(torch, "backends", None), "mps", None)
-    if mps is not None and mps.is_available():
-        return "mps"
-    xpu = getattr(torch, "xpu", None)
-    if xpu is not None and xpu.is_available():
-        return "xpu"
-    return "cpu"
+        if _available(torch, forced):
+            return forced
+        print(
+            f"WARNING: STUDIO_TORCH_DEVICE={forced}, but this computer has no {forced}; picking another.",
+            file=sys.stderr,
+        )
+    return next(d for d in ("cuda", "mps", "xpu", "cpu") if _available(torch, d))
 
 
 def empty_cache(torch_mod: Any | None = None) -> None:
@@ -80,6 +88,8 @@ def check() -> None:
     empty_cache(Torch())  # cpu: nothing to empty, no error
     os.environ["STUDIO_TORCH_DEVICE"] = "cpu"
     assert pick_device(Torch(cuda=True)) == "cpu", "the override wins"
+    os.environ["STUDIO_TORCH_DEVICE"] = "cuda"
+    assert pick_device(Torch(mps=True)) == "mps", "an override this computer can't honour falls back"
     os.environ.pop("STUDIO_TORCH_DEVICE")
     print("device self-check ok")
 

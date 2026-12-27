@@ -12,8 +12,8 @@ from typing import Any
 
 import numpy as np
 import soundfile as sf
+from device import empty_cache, pick_device  # first: sets the Mac fallback before torch loads
 import torch
-from device import empty_cache, pick_device
 
 BASE_DIR = Path(__file__).resolve().parents[1]  # repo root (this file lives in pipeline/)
 AUDIO_DIR = BASE_DIR / "public" / "build" / "voice"  # this video's voice lines (never published)
@@ -321,7 +321,8 @@ def _synthesize_with_kokoro(dirty_items: list[dict[str, Any]], total_count: int)
     from kokoro import KPipeline
 
     print(f"Loading Kokoro-82M once for {len(dirty_items)} dirty scene(s)...")
-    pipe = KPipeline(lang_code="a")
+    # Kokoro runs on CUDA or the processor only (small enough for the processor).
+    pipe = KPipeline(lang_code="a", device="cuda" if pick_device() == "cuda" else "cpu")
     try:
         for item in dirty_items:
             idx = item["idx"]

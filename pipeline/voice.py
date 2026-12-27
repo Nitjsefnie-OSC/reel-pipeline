@@ -20,11 +20,11 @@ os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", "120")
 if importlib.util.find_spec("hf_transfer") is not None:
     os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
 
+from device import pick_device  # first: sets the Mac fallback before torch loads
 import soundfile as sf
 import torch
 
 from clips import find_local_media_path, prepare_scenes_clips
-from device import pick_device
 from pronounce import tts_text
 from timing import cap_scenes, continue_clips, media_seconds, place_scenes
 from sfx import ensure_music_pack, ensure_sfx_pack
@@ -552,7 +552,8 @@ def main(argv: list[str] | None = None) -> int:
         device = pick_device()
         if tts_backend == "qwen3" and device != "cuda":
             print(
-                "ERROR: the qwen3 voice needs an NVIDIA card (CUDA). Use --tts kokoro or chatterbox.",
+                f"ERROR: the qwen3 voice needs an NVIDIA card (CUDA); this run uses {device}"
+                " (STUDIO_TORCH_DEVICE can force it). Use --tts kokoro or chatterbox.",
                 file=sys.stderr,
             )
             return 1
