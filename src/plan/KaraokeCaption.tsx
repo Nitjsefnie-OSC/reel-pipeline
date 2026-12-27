@@ -1,5 +1,5 @@
 import { measureText } from "@remotion/layout-utils";
-import React, { useMemo } from "react";
+import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
 import { INTER_FONT } from "../fonts";
 import { FONT_FACES } from "../fontManifest";
@@ -27,11 +27,7 @@ export type KaraokeParams = {
 };
 
 // Centre of the caption as a share of frame height: "bottom" sits at 70%, above the Reels/Shorts caption and button area.
-const CENTER_Y: Record<string, number> = {
-  bottom: 0.7,
-  middle: 0.5,
-  top: 0.27,
-};
+const CENTER: Record<string, number> = { bottom: 0.7, middle: 0.5, top: 0.27 };
 const SIDE = 0.1; // of frame width, each side: clear of the right-hand action buttons
 const WEIGHT = "800";
 
@@ -47,50 +43,50 @@ export const KaraokeCaption: React.FC<{
   const text = words?.length ? words.map((w) => w.text).join(" ") : say;
   const rtl = isRtl(text);
   const script = scriptFont(text);
-  const families = [p.font || INTER_FONT, ...(script ? [script] : [])];
+  const named = p.font
+    .split(",")
+    .map((f) => f.trim().replace(/^["']|["']$/g, ""))
+    .filter(Boolean);
+  const families = [
+    ...(named.length ? named : [INTER_FONT]),
+    ...(script ? [script] : []),
+  ];
   const missing = uncoveredChars(text, families, FONT_FACES);
   if (missing.length)
     throw new Error(
       `caption.karaoke: no vendored font (${families.join(", ")}) has ${missing.map((c) => `"${c}" U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase()}`).join(", ")}; add the font under public/fonts (scripts/fonts/vendor-fonts.mjs)`,
     );
   const fontFamily = families.map((f) => `"${f}"`).join(", ");
-  const perLine = Math.max(1, Math.round(p.wordsPerLine));
-  const pages = useMemo(
-    () =>
-      chunkPages(
-        timedWords(say, words, fps, durationInFrames),
-        perLine,
-        2,
-        durationInFrames,
-      ),
-    [say, words, fps, durationInFrames, perLine],
+  const pages = chunkPages(
+    timedWords(say, words, fps, durationInFrames),
+    Math.max(1, Math.round(p.wordsPerLine)),
+    2,
+    durationInFrames,
   );
   const maxWidth = width * (1 - 2 * SIDE) - (p.box ? width * 0.06 : 0);
   // One size for the whole shot: the widest line fits, so captions never jump in size between pages.
-  const fontSize = useMemo(() => {
-    const wanted = (Math.max(8, p.size) * width) / 1080;
-    const widest = Math.max(
-      1,
-      ...pages.flatMap((pg) =>
-        pg.lines.map(
-          (l) =>
-            measureText({
-              text: l.map((w) => w.text).join(" "),
-              fontFamily,
-              fontSize: wanted,
-              fontWeight: WEIGHT,
-            }).width * 1.12, // the word gaps and the lit word's pop
-        ),
+  const wanted = (Math.max(8, p.size) * width) / 1080;
+  const widest = Math.max(
+    1,
+    ...pages.flatMap((pg) =>
+      pg.lines.map(
+        (l) =>
+          measureText({
+            text: l.map((w) => w.text).join(" "),
+            fontFamily,
+            fontSize: wanted,
+            fontWeight: WEIGHT,
+          }).width * 1.12, // the word gaps and the lit word's pop
       ),
-    );
-    return Math.min(wanted, (wanted * maxWidth) / widest);
-  }, [pages, fontFamily, p.size, width, maxWidth]);
+    ),
+  );
+  const fontSize = Math.min(wanted, (wanted * maxWidth) / widest);
 
   const page = pageAt(pages, frame);
   if (!page) return null;
   const lit = activeWord(page.lines.flat(), frame);
   const enter = prog(frame, page.from, 5, EASE.out);
-  const nastaliq = script === "Noto Nastaliq Urdu" && !p.font;
+  const nastaliq = families.includes("Noto Nastaliq Urdu");
   return (
     <AbsoluteFill>
       <div
@@ -99,7 +95,7 @@ export const KaraokeCaption: React.FC<{
           position: "absolute",
           left: width * SIDE,
           right: width * SIDE,
-          top: height * (CENTER_Y[p.position] ?? CENTER_Y.bottom),
+          top: height * (CENTER[p.position] ?? CENTER.bottom),
           transform: `translateY(calc(-50% + ${(1 - enter) * fontSize * 0.25}px))`,
           opacity: enter,
           display: "flex",

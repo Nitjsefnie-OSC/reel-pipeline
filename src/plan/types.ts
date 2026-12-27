@@ -7,7 +7,7 @@ export type PlanLayer = {
   asset?: string;
 };
 
-/** One spoken word, in seconds from the start of its shot (studio_api.plan_timing writes them). */
+/** One spoken word, in seconds from the start of its shot (studio_api.plan_timing writes them, PR #358). */
 export type ShotWord = { text: string; startSec: number; endSec: number };
 
 export type PlanShot = {

@@ -4,8 +4,6 @@ import type { ShotWord } from "./types";
 export type TimedWord = { text: string; start: number; end: number }; // frames from the shot's start
 export type CaptionPage = { lines: TimedWord[][]; from: number; to: number };
 
-const TAIL_SEC = 0.3; // the voice ends a little before the cut
-
 /** The shot's words in frames: its word timings when given, else the say's words spread evenly over the shot. */
 export function timedWords(
   say: string,
@@ -24,7 +22,7 @@ export function timedWords(
       };
     });
   const raw = say.split(/\s+/).filter(Boolean);
-  const span = Math.max(raw.length, durationInFrames - TAIL_SEC * fps);
+  const span = Math.max(raw.length, durationInFrames - 0.3 * fps); // the voice ends before the cut
   return raw.map((text, i) => ({
     text,
     start: Math.round((span * i) / raw.length),
@@ -32,8 +30,12 @@ export function timedWords(
   }));
 }
 
-const CLAUSE_END = /[,;:،؛]$/;
-const SENTENCE_END = /[.!?؟۔…]["')\]]?$/;
+const CLOSERS = `["')\\]”’»]?$`;
+const CLAUSE_END = new RegExp(`(?:[,;:،؛…]|\\.\\.\\.)${CLOSERS}`);
+const SENTENCE_END = new RegExp(`[.!?؟۔]${CLOSERS}`);
+// "Dr." and "U.S." end in a full stop but not a sentence
+const NOT_AN_END =
+  /^(?:(?:\p{L}\.){2,}|(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|vs|etc|No)\.)$/iu;
 
 /**
  * Lines of at most `perLine` words (a clause or sentence end closes a line early), pages of at most `maxLines`
@@ -59,7 +61,12 @@ export function chunkPages(
   };
   for (const w of words) {
     line.push(w);
-    if (SENTENCE_END.test(w.text)) closePage();
+    if (
+      SENTENCE_END.test(w.text) &&
+      !CLAUSE_END.test(w.text) &&
+      !NOT_AN_END.test(w.text)
+    )
+      closePage();
     else if (line.length >= perLine || CLAUSE_END.test(w.text)) {
       closeLine();
       if (page.length >= maxLines) closePage();
@@ -87,10 +94,11 @@ export function activeWord(
   return lit;
 }
 
-const RTL_CHAR = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+// Arabic script only: Hebrew also reads right to left, but no Hebrew font is vendored yet
+const RTL_CHAR = /[\u0600-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 const STRONG_CHAR = /[\p{L}]/u;
 
-/** True when the first letter of the text is Hebrew or Arabic script (Urdu, Arabic, Persian): the line reads right to left. */
+/** True when the first letter of the text is Arabic script (Urdu, Arabic, Persian): the line reads right to left. */
 export const isRtl = (text: string): boolean =>
   RTL_CHAR.test([...text].find((c) => STRONG_CHAR.test(c)) ?? "");
 
@@ -99,7 +107,10 @@ const URDU_ONLY = /[\u0679\u0688\u0691\u06BA\u06BE\u06C1-\u06C3\u06D2\u06D3]/;
 const ARABIC_SCRIPT =
   /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/;
 
-/** The vendored font for the text's script: Noto Nastaliq Urdu for Urdu, Noto Naskh Arabic for other Arabic script, else null. */
+/**
+ * The vendored font for the text's script: Noto Nastaliq Urdu when an Urdu-only letter appears, Noto Naskh Arabic for
+ * other Arabic script, else null. A short Urdu line may have no Urdu-only letter: set the block's `font` for the film.
+ */
 export function scriptFont(text: string): string | null {
   if (URDU_ONLY.test(text)) return "Noto Nastaliq Urdu";
   if (ARABIC_SCRIPT.test(text)) return "Noto Naskh Arabic";
