@@ -64,27 +64,31 @@ def apply_voice(plan: Plan, resolved: dict[str, Any]) -> Plan:
     return load_plan(data)
 
 
-def snap_to_beats(plan: Plan, voice_sec: dict[str, float]) -> Plan:
+def snap_to_beats(plan: Plan, voice_sec: list[float | None]) -> Plan:
     """With music.bpm, the plan with every shot boundary on the nearest half-beat.
 
-    voice_sec: shot id -> its voice length; such a shot keeps at least voice + VOICE_ROOM_SEC.
-    durBeats shots keep their beats, so the boundaries after them stay on the grid.
+    voice_sec: each shot's voice length in shot order (None when it is silent); a spoken shot keeps at least
+    voice + VOICE_ROOM_SEC, a silent one at least one step. durBeats shots keep their beats: a length that is
+    not a multiple of half a beat leaves the cut after it off the grid.
     """
     bpm = plan.music.bpm if plan.music else None
     if not bpm:
         return plan
-    beat = 60 / float(bpm)
-    grid = STEP_BEATS * beat
+    grid = STEP_BEATS * 60 / float(bpm)
     data = to_json(plan)
-    t = 0.0  # where the shot starts
-    for shot in data["shots"]:
+    at = 0.0  # where the shot starts, in grid steps: whole numbers, so the written lengths add up on the grid
+    for shot, voice in zip(data["shots"], voice_sec, strict=True):
         if "durBeats" in shot:
-            t += float(shot["durBeats"]) * beat
+            at += float(shot["durBeats"]) / STEP_BEATS
             continue
-        lo = t + voice_sec[shot["id"]] + VOICE_ROOM_SEC if shot["id"] in voice_sec else t + EPS
-        end = max(round((t + float(shot["durSec"])) / grid), math.ceil(lo / grid - EPS)) * grid
-        shot["durSec"] = round(end - t, 3)
-        t = end
+        least = (
+            math.floor(at + EPS) + 1
+            if voice is None
+            else math.ceil(at + (voice + VOICE_ROOM_SEC) / grid - EPS)
+        )
+        end = max(round(at + float(shot["durSec"]) / grid), least)
+        shot["durSec"] = round((end - at) * grid, 6)
+        at = end
     return load_plan(data)
 
 
@@ -149,11 +153,11 @@ def main(argv: list[str]) -> int:
             print(f"{src}: no shot has a say line, so there is no voice to time")
             return 2
         resolved = _run_voice(plan, argv[1:], stamp)
-        spoken = [s.id for s in plan.shots if s.say.strip()]
-        voice = {
-            i: float(x["audioDuration"]) for i, x in zip(spoken, resolved.get("scenes", []), strict=False)
-        }
-        timed = snap_to_beats(apply_voice(plan, resolved), voice)
+        timed = apply_voice(plan, resolved)  # first: it refuses a voice run that doesn't match the shots
+        lines = iter(resolved["scenes"])
+        timed = snap_to_beats(
+            timed, [float(next(lines)["audioDuration"]) if s.say.strip() else None for s in plan.shots]
+        )
         out = src.with_name("plan.timed.json")
         if out.exists():
             out = src.with_name(f"plan.timed.{stamp}.json")

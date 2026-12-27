@@ -136,7 +136,8 @@ def test_cli_says_so_when_no_shot_speaks(tmp_path: Path, cli: list[list[str]]) -
 
 def snapped(shots: list[dict[str, Any]], bpm: float | None, voice: dict[str, float]) -> list[dict[str, Any]]:
     p = plan(shots=shots, music={"bpm": bpm} if bpm else {})
-    out: list[dict[str, Any]] = to_json(snap_to_beats(load_plan(p), voice))["shots"]
+    lengths = [voice.get(s["id"]) for s in shots]
+    out: list[dict[str, Any]] = to_json(snap_to_beats(load_plan(p), lengths))["shots"]
     return out
 
 
@@ -165,3 +166,19 @@ def test_a_silent_shot_never_snaps_to_nothing() -> None:
 def test_without_bpm_the_plan_is_unchanged() -> None:
     shots = [shot("s1", sec=1.415)]
     assert snapped(shots, None, {"s1": 1.0}) == shots
+
+
+def test_written_lengths_add_up_on_the_grid() -> None:
+    out = snapped([shot(f"s{i}", sec=0.3) for i in range(20)], 128, {})  # grid 0.234375 s
+    total = sum(s["durSec"] for s in out)
+    assert abs(total / 0.234375 - round(total / 0.234375)) < 1e-4
+
+
+def test_a_silent_shot_is_at_least_one_step_at_slow_tempos() -> None:
+    assert snapped([shot("s1", sec=0.1)], 20, {})[0]["durSec"] == 1.5
+
+
+def test_voice_lengths_go_by_position_not_id() -> None:
+    p = plan(shots=[shot("a", sec=1.2), shot("a", sec=0.3)], music={"bpm": 60})
+    out = to_json(snap_to_beats(load_plan(p), [1.0, None]))["shots"]
+    assert [s["durSec"] for s in out] == [1.5, 0.5]  # the silent twin gets no voice floor
