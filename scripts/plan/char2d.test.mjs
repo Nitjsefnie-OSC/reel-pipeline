@@ -128,6 +128,11 @@ test("blocks.json: the three character blocks, defaults that pass validation unc
     for (const [k, v] of Object.entries(b.params))
       assert.deepEqual(c[k], v, `${id}.${k}`);
   }
+  // a missing param and a bad one fall back to the same value as blocks.json gives
+  const stick = blocks.find((x) => x.id === "char.stickman").params;
+  const empty = charParams({});
+  for (const [k, v] of Object.entries(stick))
+    assert.deepEqual(empty[k], v, `charParams({}).${k}`);
   const sil = blocks.find((x) => x.id === "char.silhouette").params;
   assert.ok(!("expression" in sil), "silhouettes have no face");
 });
