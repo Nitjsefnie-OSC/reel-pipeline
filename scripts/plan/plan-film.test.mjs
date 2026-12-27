@@ -32,6 +32,23 @@ test("frames round per shot, never below 1; fps defaults to 30", () => {
   assert.equal(t.durationInFrames, 32);
 });
 
+test("a null length counts as missing, as in the Python model", () => {
+  const t = planTiming({
+    format: { aspect: "9:16" },
+    music: { bpm: 120 },
+    shots: [shot("a", { durSec: null, durBeats: 4 })],
+  });
+  assert.equal(t.durationInFrames, 60);
+  assert.throws(
+    () =>
+      planTiming({
+        format: { aspect: "9:16" },
+        shots: [shot("b", { durSec: null, durBeats: null })],
+      }),
+    /shot b: needs durSec or durBeats/,
+  );
+});
+
 test("an empty plan still has one frame", () => {
   assert.equal(
     planTiming({ format: { aspect: "1:1" }, shots: [] }).durationInFrames,

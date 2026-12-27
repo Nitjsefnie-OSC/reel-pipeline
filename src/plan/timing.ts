@@ -23,8 +23,8 @@ export function planTiming(plan: Pick<Plan, "format" | "music" | "shots">): {
   const fps = planFps(plan);
   let from = 0;
   const shots = plan.shots.map((shot) => {
-    let sec = shot.durSec;
-    if (sec === undefined && shot.durBeats !== undefined) {
+    let sec = shot.durSec ?? undefined; // null counts as missing, as in studio_api
+    if (sec === undefined && shot.durBeats != null) {
       const bpm = plan.music?.bpm;
       if (!bpm) throw new Error(`shot ${shot.id}: durBeats needs music.bpm`);
       sec = (shot.durBeats * 60) / bpm;

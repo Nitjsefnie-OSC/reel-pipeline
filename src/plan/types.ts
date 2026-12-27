@@ -10,8 +10,8 @@ export type PlanLayer = {
 export type PlanShot = {
   id: string;
   layers: PlanLayer[];
-  durSec?: number; // exactly one of durSec / durBeats
-  durBeats?: number;
+  durSec?: number | null; // exactly one of durSec / durBeats
+  durBeats?: number | null;
   say?: string;
   beat?: string;
   sequence?: string;
