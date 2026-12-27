@@ -4,6 +4,7 @@
     {
       "id": "sky-opener",
       "family": "cloud-os",
+      "needsImages": true,
       "shows": "Big title + one-line subtitle over an AI sky/landscape clip, product mark, a cursor with a short pill label, optional decorative stickers.",
       "proves": "Product name and its one-line promise. Sets the mood.",
       "cannotShow": "Any feature in action.",
@@ -18,6 +19,7 @@
     {
       "id": "mascot-orb",
       "family": "cloud-os",
+      "needsImages": true,
       "shows": "One hero object (AI image, cut out) on a soft stage with a prompt pill under it, then a zoom into a glass orb clip.",
       "proves": "One single idea or result with a short label (e.g. a folder with '0 bytes on disk').",
       "cannotShow": "A process, several features, or a real UI.",
@@ -30,6 +32,7 @@
     {
       "id": "spatial-desktop",
       "family": "cloud-os",
+      "needsImages": true,
       "shows": "A macOS desktop; the camera pans across three windows. Window kinds today: code (dark, monospace lines), image (one AI image), table (rows + a toast). Chat bubbles beside each window.",
       "proves": "Something happening on a Mac: code running, a file previewed, data in a table.",
       "cannotShow": "Phone apps, Finder windows, Get Info panels, live chat with an agent, branching, several machines.",

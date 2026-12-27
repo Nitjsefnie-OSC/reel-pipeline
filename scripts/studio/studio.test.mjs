@@ -3431,3 +3431,28 @@ test("without an image generator the writer never sees scenes that always genera
     "rewriting text can't fix it",
   );
 });
+
+test("needsImages in the catalog matches the scene examples that generate an image", async () => {
+  const { sceneExamples, needsGeneratedImage } = await import("./compose.mjs");
+  const { CATALOG } = await import("./storyboard.mjs");
+  const ex = sceneExamples();
+  // object-line is the one exception: compose swaps in a library object when one matches.
+  const generating = Object.keys(ex)
+    .filter((id) => id !== "object-line" && needsGeneratedImage(ex[id]))
+    .sort();
+  const flagged = CATALOG.scenes
+    .filter((s) => s.needsImages)
+    .map((s) => s.id)
+    .sort();
+  assert.deepEqual(flagged, generating);
+  assert.equal(
+    needsGeneratedImage({ aiImage: {} }),
+    false,
+    "no prompt, nothing generated",
+  );
+  assert.equal(
+    needsGeneratedImage({ backgroundAiImage: { prompt: "x" } }),
+    false,
+    "assets.py doesn't read it",
+  );
+});

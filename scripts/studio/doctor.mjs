@@ -134,16 +134,19 @@ export function findComfy() {
 }
 
 /** Can this machine generate images? STUDIO_IMAGES (1/true/yes/y/on or 0/false/no/n/off) decides; otherwise whether a ComfyUI folder is found. */
+let warnedImages = false;
 export function hasImageGenerator() {
   const v = String(process.env.STUDIO_IMAGES || "")
     .trim()
     .toLowerCase();
   if (["1", "true", "yes", "y", "on"].includes(v)) return true;
   if (["0", "false", "no", "n", "off"].includes(v)) return false;
-  if (v)
+  if (v && !warnedImages) {
+    warnedImages = true;
     process.stderr.write(
       `STUDIO_IMAGES=${v} is not yes or no: checking for ComfyUI instead\n`,
     );
+  }
   return findComfy().found;
 }
 
@@ -298,9 +301,12 @@ export async function doctor({ model = MODEL, log = console.log } = {}) {
     "images",
     "ComfyUI",
     comfy,
-    comfy
+    (comfy
       ? comfyDir
-      : `not found (looked in ${comfyCands.slice(0, 3).join(", ")}, …)`,
+      : `not found (looked in ${comfyCands.slice(0, 3).join(", ")}, …)`) +
+      (process.env.STUDIO_IMAGES
+        ? ` · STUDIO_IMAGES=${process.env.STUDIO_IMAGES}: images ${hasImageGenerator() ? "on" : "off"}`
+        : ""),
     "Install ComfyUI (github.com/comfyanonymous/ComfyUI), or set COMFYUI_DIR to it",
   );
   if (comfy) {

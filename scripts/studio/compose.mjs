@@ -1343,11 +1343,25 @@ export function polish(
 }
 
 /** Does this composed scene ask for an image or clip to be generated (FLUX / LTX through ComfyUI)? */
-// Every key pipeline/assets.py generates: aiImage, aiVideo and the <slot>AiImage / <slot>AiVideo fields, as an object or a prompt string.
+// The keys pipeline/assets.py generates, as an object with a prompt or a prompt string.
+const GENERATED = new Set([
+  "aiImage",
+  "aiVideo",
+  "objectAiImage",
+  "skyAiImage",
+  "wallpaperAiImage",
+  "mascotAiImage",
+  "orbAiVideo",
+]);
 // shortcut: a generated file already in the asset cache still counts; fine until people build without ComfyUI after generating with it.
-export const needsGeneratedImage = (scene) =>
-  /"(?:ai|[a-z]+Ai)(?:Image|Video)"\s*:\s*(?:\{|"[^"])/.test(
-    JSON.stringify(scene),
+export const needsGeneratedImage = (x) =>
+  Boolean(x) &&
+  typeof x === "object" &&
+  Object.entries(x).some(
+    ([k, v]) =>
+      (GENERATED.has(k) &&
+        String(typeof v === "string" ? v : v?.prompt || "").trim() !== "") ||
+      needsGeneratedImage(v),
   );
 
 /**
