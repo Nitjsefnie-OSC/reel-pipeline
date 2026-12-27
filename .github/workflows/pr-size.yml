@@ -21,9 +21,12 @@ jobs:
       - name: Count changed lines
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          # The PR's own head, not the checked-out merge commit: that merge can include main commits newer than
+          # BASE, which were then counted as this PR's lines.
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           mapfile -t skips < <(grep . .github/review-skips.txt)
-          n=$(git diff --numstat "$BASE"...HEAD -- . "${skips[@]}" \
+          n=$(git diff --numstat "$BASE"..."$HEAD_SHA" -- . "${skips[@]}" \
             | awk '$1 != "-" { s += $1 + $2 } END { print s + 0 }')
           echo "Changed lines (excluding lockfiles and fixtures): $n"
           if [ "$n" -gt 500 ]; then
