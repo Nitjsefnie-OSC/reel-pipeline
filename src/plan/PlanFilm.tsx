@@ -1,0 +1,104 @@
+import React from "react";
+import {
+  AbsoluteFill,
+  type CalculateMetadataFunction,
+  Series,
+  useVideoConfig,
+} from "remotion";
+import { waitForFonts } from "../fonts";
+import { Block } from "./blocks";
+import { canvasFor, planFps, planTiming } from "./timing";
+import type { Plan, PlanFilmProps } from "./types";
+
+/** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order. */
+export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
+  const { width, height, fps } = useVideoConfig();
+  const timing = planTiming(plan);
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#0B0B0C" }}>
+      <Series>
+        {plan.shots.map((shot, i) => {
+          const { durationInFrames } = timing.shots[i];
+          return (
+            <Series.Sequence
+              key={`${i}-${shot.id}`}
+              name={`Shot ${shot.id}`}
+              durationInFrames={durationInFrames}
+            >
+              {shot.layers.map((layer, j) => (
+                <AbsoluteFill key={j}>
+                  <Block
+                    id={layer.block}
+                    params={layer.params ?? {}}
+                    asset={layer.asset ?? ""}
+                    say={shot.say ?? ""}
+                    durationInFrames={durationInFrames}
+                    width={width}
+                    height={height}
+                    fps={fps}
+                    aspect={plan.format.aspect}
+                  />
+                </AbsoluteFill>
+              ))}
+            </Series.Sequence>
+          );
+        })}
+      </Series>
+    </AbsoluteFill>
+  );
+};
+
+export const calculatePlanMetadata: CalculateMetadataFunction<
+  PlanFilmProps
+> = async ({ props }) => {
+  await waitForFonts();
+  return {
+    durationInFrames: planTiming(props.plan).durationInFrames,
+    fps: planFps(props.plan),
+    ...canvasFor(props.plan.format.aspect),
+  };
+};
+
+/** A small neutral plan (fictional "Acme"), so the composition opens in the studio without a project. */
+export const DEFAULT_PLAN: Plan = {
+  schemaVersion: 1,
+  project: "acme-demo",
+  format: { aspect: "9:16", fps: 30 },
+  shots: [
+    {
+      id: "1",
+      durSec: 3,
+      say: "Fast, simple and safe.",
+      layers: [
+        {
+          block: "legacy.word-swap",
+          params: {
+            screen: {
+              lead: "Fast, simple and",
+              words: ["Fast", "Simple", "Safe"],
+              tone: "mist",
+            },
+          },
+        },
+      ],
+    },
+    {
+      id: "2",
+      durSec: 3,
+      say: "Acme. Work that never waits.",
+      layers: [
+        {
+          block: "legacy.end-card",
+          params: {
+            screen: {
+              name: "Acme",
+              tagline: "Work that never waits",
+              cta: "Get started",
+              tone: "mist",
+            },
+          },
+        },
+      ],
+    },
+  ],
+};

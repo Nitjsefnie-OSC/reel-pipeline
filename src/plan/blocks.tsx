@@ -1,0 +1,105 @@
+import React from "react";
+import { AbsoluteFill } from "remotion";
+import catalog from "../../scripts/studio/scene-catalog.json";
+import { BRANDING } from "../branding";
+import { ReelComposition } from "../Composition";
+import type { ResolvedScene } from "../types";
+import { legacyBlockIds, lookupBlock } from "./registry";
+import type { PlanAspect } from "./types";
+
+/** What every block gets: its layer's params and asset, the shot's voice line, and the shot's size. */
+export type BlockProps = {
+  params: Record<string, unknown>;
+  asset: string;
+  say: string;
+  durationInFrames: number;
+  width: number;
+  height: number;
+  fps: number;
+  aspect: PlanAspect;
+};
+
+/**
+ * A storyboard scene (an imported `legacy.<scene>` layer: params hold the scene's fields, `screen` its content),
+ * drawn by the Reel composition as a one-scene video in the studio's look: same backdrop, camera and scene component.
+ * shortcut: no compose.mjs pass (asset renaming, example timing, footage, 3D model fields, polish), no header,
+ * captions or voice; 1:1 and 4:5 get the 9:16 layout. Upgrade when plans render real projects (issue #339).
+ */
+/** The studio's own top-level look for a fresh project (topLevel() in scripts/studio/compose.mjs), minus voice, music and brand. */
+const STUDIO_LOOK = {
+  aesthetic: "cloud-os",
+  theme: "studio-light",
+  autoContrast: false,
+  pacing: "balanced",
+  showHeader: false,
+  showCaptions: false,
+  fullBleed: true,
+  backdrop: "clean",
+  camera: "none",
+  // eslint-disable-next-line @remotion/non-pure-animation -- the Reel's scene transition, not a CSS one
+  transition: "none",
+} as const;
+
+const LegacyBlock =
+  (type: string): React.FC<BlockProps> =>
+  ({ params, say, durationInFrames, fps, aspect }) => {
+    const screen = (params.screen ?? {}) as Record<string, unknown>;
+    const scene = {
+      ...screen,
+      type,
+      say,
+      seconds: durationInFrames / fps,
+      audio: "",
+    } as ResolvedScene;
+    return (
+      <ReelComposition
+        branding={BRANDING}
+        script={{
+          ...STUDIO_LOOK,
+          aspect: aspect === "16:9" ? "16:9" : "9:16",
+          scenes: [scene],
+        }}
+      />
+    );
+  };
+
+export const BLOCKS: Readonly<Record<string, React.FC<BlockProps>>> =
+  Object.fromEntries(
+    legacyBlockIds(catalog).map((id) => [
+      id,
+      LegacyBlock(id.slice("legacy.".length)),
+    ]),
+  );
+
+const warned = new Set<string>();
+
+/** A block the registry doesn't know: a visible marker, never a crash. */
+const UnknownBlock: React.FC<{ readonly id: string }> = ({ id }) => {
+  if (!warned.has(id)) {
+    warned.add(id);
+    console.warn(`PlanFilm: unknown block "${id}", showing a placeholder`);
+  }
+  return (
+    <AbsoluteFill
+      style={{
+        alignItems: "center",
+        justifyContent: "center",
+        background:
+          "repeating-linear-gradient(45deg, #1C1C1E 0 24px, #2C2C2E 24px 48px)",
+        color: "#FFFFFF",
+        fontFamily: "monospace",
+        fontSize: 48,
+      }}
+    >
+      unknown block: {id}
+    </AbsoluteFill>
+  );
+};
+
+export const Block: React.FC<BlockProps & { readonly id: string }> = ({
+  id,
+  ...props
+}) => {
+  const Component = lookupBlock(BLOCKS, id);
+  return Component ? <Component {...props} /> : <UnknownBlock id={id} />;
+};

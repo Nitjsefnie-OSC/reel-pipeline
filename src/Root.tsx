@@ -5,6 +5,7 @@ import { calculateReelMetadata, ReelComposition } from "./Composition";
 import { REEL_FPS, REEL_HEIGHT, REEL_WIDTH } from "./theme";
 import { FILMS } from "./motion/films";
 import { MotionKitSampler } from "./motion/KitSampler";
+import { calculatePlanMetadata, DEFAULT_PLAN, PlanFilm } from "./plan/PlanFilm";
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -37,6 +38,16 @@ export const RemotionRoot: React.FC = () => {
             ],
           },
         }}
+      />
+      <Composition
+        id="PlanFilm"
+        component={PlanFilm}
+        durationInFrames={180}
+        fps={30}
+        width={1080}
+        height={1920}
+        calculateMetadata={calculatePlanMetadata}
+        defaultProps={{ plan: DEFAULT_PLAN }}
       />
       <Composition
         id="MotionKitSampler"

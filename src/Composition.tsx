@@ -228,7 +228,7 @@ function resolveAutoContrastSurface(
   return index % 2 === 1 ? "paper" : "dark";
 }
 
-const SceneVisual: React.FC<{
+export const SceneVisual: React.FC<{
   readonly scene: ResolvedScene;
   readonly palette: ResolvedPalette;
   readonly branding: ReelProps["branding"];

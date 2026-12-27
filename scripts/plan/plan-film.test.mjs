@@ -1,0 +1,72 @@
+// PlanFilm's pure parts (src/plan/timing.ts, src/plan/registry.ts): shot timing and block lookup.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { canvasFor, planTiming } from "../../src/plan/timing.ts";
+import { legacyBlockIds, lookupBlock } from "../../src/plan/registry.ts";
+
+const shot = (id, dur) => ({ id, layers: [], ...dur });
+
+test("shots run back to back: durSec at the plan's fps, durBeats at its bpm", () => {
+  const t = planTiming({
+    format: { aspect: "9:16", fps: 30 },
+    music: { bpm: 120 },
+    shots: [shot("a", { durSec: 2 }), shot("b", { durBeats: 3 })],
+  });
+  assert.deepEqual(t.shots, [
+    { id: "a", from: 0, durationInFrames: 60 },
+    { id: "b", from: 60, durationInFrames: 45 }, // 3 beats at 120 bpm = 1.5 s
+  ]);
+  assert.equal(t.durationInFrames, 105);
+});
+
+test("frames round per shot, never below 1; fps defaults to 30", () => {
+  const t = planTiming({
+    format: { aspect: "16:9" },
+    shots: [shot("a", { durSec: 0.01 }), shot("b", { durSec: 1.02 })],
+  });
+  assert.deepEqual(
+    t.shots.map((s) => s.durationInFrames),
+    [1, 31],
+  );
+  assert.equal(t.durationInFrames, 32);
+});
+
+test("an empty plan still has one frame", () => {
+  assert.equal(
+    planTiming({ format: { aspect: "1:1" }, shots: [] }).durationInFrames,
+    1,
+  );
+});
+
+test("durBeats without music.bpm is an error that names the shot", () => {
+  assert.throws(
+    () =>
+      planTiming({
+        format: { aspect: "9:16" },
+        shots: [shot("drop", { durBeats: 4 })],
+      }),
+    /shot drop.*bpm/,
+  );
+});
+
+test("canvas size per aspect", () => {
+  assert.deepEqual(canvasFor("9:16"), { width: 1080, height: 1920 });
+  assert.deepEqual(canvasFor("16:9"), { width: 1920, height: 1080 });
+  assert.deepEqual(canvasFor("1:1"), { width: 1080, height: 1080 });
+  assert.deepEqual(canvasFor("4:5"), { width: 1080, height: 1350 });
+});
+
+test("every catalog scene is a legacy block; lookup ignores inherited keys", () => {
+  const catalog = JSON.parse(
+    readFileSync("scripts/studio/scene-catalog.json", "utf8"),
+  );
+  const ids = legacyBlockIds(catalog);
+  assert.equal(ids.length, catalog.scenes.length);
+  assert.ok(ids.includes("legacy.end-card"));
+  const registry = Object.fromEntries(ids.map((id) => [id, id]));
+  assert.equal(lookupBlock(registry, "legacy.end-card"), "legacy.end-card");
+  assert.equal(lookupBlock(registry, "legacy.new"), null); // a scene still to be built
+  assert.equal(lookupBlock(registry, "constructor"), null);
+  assert.equal(lookupBlock(registry, "toString"), null);
+});
