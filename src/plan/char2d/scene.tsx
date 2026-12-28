@@ -302,7 +302,7 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
       style={{ position: "absolute", inset: 0, overflow: "visible" }}
     >
       {crowdSlots(num(params.count, 12), num(params.rows, 2)).map(
-        ({ i, row, x, depth }) => {
+        ({ i, x, depth, rise }) => {
           const hi = highlight.has(i);
           const jitter = 1 + (hash01(i + 7) - 0.5) * 0.12; // no two figures the same height
           const s = k * depth * jitter * (hi ? 1.08 : 1);
@@ -310,12 +310,12 @@ export const CrowdLayer: React.FC<{ params: Record<string, unknown> }> = ({
           const c = charParams({
             pose: hi ? hiPose : pose,
             color: hi
-              ? str(params.highlightColor, "#C2410C")
-              : str(params.color, "#1C1C1E"),
+              ? str(params.highlightColor, "#1C1C1E")
+              : str(params.color, "#9A9AA0"),
             expression: hi ? "happy" : "neutral",
           });
           const gx = num(params.x, 0.5) * width + x * spread * depth;
-          const gy = num(params.y, 0.85) * height - row * 55 * k;
+          const gy = num(params.y, 0.85) * height - rise * k;
           return (
             <g
               key={i}

@@ -161,7 +161,9 @@ test("crowd: every figure once, back rows first and smaller, rows centred", () =
   );
   const front = slots.filter((s) => s.row === 0).map((s) => s.x);
   assert.deepEqual(front, [-0.5, -0.25, 0, 0.25, 0.5]);
-  assert.deepEqual(crowdSlots(1, 3), [{ i: 0, row: 0, x: 0, depth: 1 }]);
+  assert.deepEqual(crowdSlots(1, 3), [
+    { i: 0, row: 0, x: 0, depth: 1, rise: 0 },
+  ]);
   assert.deepEqual(crowdSlots(-4, 2), []);
   assert.equal(crowdSlots(10_000, 2).length, 400); // capped
   for (const [n, rows] of [
@@ -205,4 +207,40 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   const near = (v, want) => Math.abs(v - want) < 1e-6;
   assert.ok(near(plain.hip.y, -91.314246) && near(plain.neck.y, -149.314246));
   assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
+});
+test("crowd: each back row stands high enough that its heads clear the row in front", () => {
+  const H = 190; // a standing figure's head top, units above its feet
+  const R = 25; // head radius
+  for (const rows of [2, 3, 4]) {
+    const slots = crowdSlots(rows * 5, rows);
+    for (let r = 1; r < rows; r++) {
+      const back = slots.find((s) => s.row === r);
+      const front = slots.find((s) => s.row === r - 1);
+      const top = (s) => s.rise + H * s.depth;
+      const clear = top(back) - top(front);
+      assert.ok(
+        clear >= 1.5 * R * back.depth,
+        `${rows} rows, row ${r}: ${clear}`,
+      );
+    }
+  }
+  assert.equal(crowdSlots(5, 1)[0].rise, 0);
+});
+
+test("crowd defaults follow the brand: grays only, the highlight stands out by value", () => {
+  const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
+  const p = blocks.find((b) => b.id === "char.crowd").params;
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  for (const k of ["color", "highlightColor"]) {
+    const [r, g, b] = rgb(p[k]);
+    assert.ok(
+      Math.max(r, g, b) - Math.min(r, g, b) <= 12,
+      `${k} ${p[k]} is a gray`,
+    );
+  }
+  const lum = (h) => rgb(h).reduce((a, b) => a + b, 0) / 3;
+  assert.ok(
+    lum(p.color) - lum(p.highlightColor) >= 80,
+    "highlight is much darker",
+  );
 });

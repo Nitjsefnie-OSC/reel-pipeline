@@ -250,11 +250,20 @@ export const hash01 = (n: number): number => {
 export const blinking = (frame: number, seed: number): boolean =>
   (frame + 3 + ((Math.abs(Math.round(seed)) * 37) % 100)) % 110 < 3;
 
-export type CrowdSlot = { i: number; row: number; x: number; depth: number };
+export type CrowdSlot = {
+  i: number;
+  row: number;
+  x: number;
+  depth: number;
+  rise: number;
+};
+
+/** How far each row stands above the one in front, in figure units: enough that its heads clear the front heads. */
+const ROW_RISE = 64;
 
 /**
  * Where each crowd figure stands: `count` figures over `rows` rows (row 0 at the front), x from -0.5 to 0.5 across
- * the crowd's width. depth: 1 at the front, smaller behind.
+ * the crowd's width. depth: 1 at the front, smaller behind. rise: how far up the row stands, in figure units.
  * Back rows first, so the front row draws over them.
  */
 export function crowdSlots(count: number, rows: number): CrowdSlot[] {
@@ -272,7 +281,7 @@ export function crowdSlots(count: number, rows: number): CrowdSlot[] {
       row % 2 && inRow === perRow
         ? (col + 0.5) / perRow - 0.5
         : (col - (inRow - 1) / 2) / Math.max(1, perRow - 1);
-    slots.push({ i, row, x, depth: 0.85 ** row });
+    slots.push({ i, row, x, depth: 0.85 ** row, rise: row * ROW_RISE });
   }
   return slots.sort((a, b) => b.row - a.row || a.i - b.i);
 }

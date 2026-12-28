@@ -75,10 +75,10 @@
         "y": 0.85,
         "w": 0.72,
         "scale": 0.45,
-        "color": "#1C1C1E",
+        "color": "#9A9AA0",
         "pose": "stand",
         "highlight": [],
-        "highlightColor": "#C2410C",
+        "highlightColor": "#1C1C1E",
         "highlightPose": "wave"
       }
     },
