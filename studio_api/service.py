@@ -286,6 +286,10 @@ class Service:
 
     def _storyboard_path(self, slug: str) -> Path:
         path = self.store.events_path(slug).parent / "storyboard.json"  # events_path validates the slug
+        if not path.exists() and path.with_name("plan.json").exists():
+            raise StudioError(
+                "INVALID", 400, f"{slug!r} is a plan project: it has no storyboard (see get_plan)"
+            )
         if not path.exists():
             raise StudioError("NOT_FOUND", 404, f"no storyboard for project {slug!r}")
         return path

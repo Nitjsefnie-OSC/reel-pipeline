@@ -87,8 +87,14 @@ def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None
     client = TestClient(create_app(service, TOKEN), base_url=BASE)
     page = client.get(f"/approve/{P}").text
     h = service.get_plan(P).hash
-    assert h in page and "<td>s1</td>" in page and "legacy." in page
+    assert h in page and "<td>s1</td>" in page and "legacy." in page and ">Approve plan</button>" in page
     assert '<button id="ok" onclick="approve()" >' in page
     assert client.post(f"/api/projects/{P}/request-approval", headers=PAGE).status_code == 200
     r = client.post(f"/api/projects/{P}/approve", content=json.dumps({"hash": h}), headers=PAGE)
     assert r.status_code == 200 and r.json()["hash"] == h
+
+
+def test_storyboard_only_calls_say_it_is_a_plan_project(service: Service) -> None:
+    with pytest.raises(StudioError, match="is a plan project") as e:
+        service.get_storyboard(P)
+    assert e.value.code == "INVALID"

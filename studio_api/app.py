@@ -198,6 +198,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 
     @app.get("/approve/{slug}", response_class=HTMLResponse)
     def approve_page(slug: str) -> str:
+        noun = "plan" if service.kind(slug) == "plan" else "storyboard"
         if service.is_sheet(slug):  # an image storyboard: the person approves the sheet they see here
             sh = service.get_sheet(slug)
             state, h, must_fix, warnings = sh.state.value, sh.hash, [], []
@@ -244,7 +245,7 @@ button{{font:inherit;padding:8px 18px}} code{{background:#eee;padding:1px 4px}} 
 <h2>Must fix ({len(must_fix)})</h2><ul>{_items(must_fix)}</ul>
 <h2>Warnings ({len(warnings)})</h2><ul>{_items(warnings)}</ul>
 <p><textarea id="notes" rows="3" cols="70" placeholder="Notes (optional)"></textarea></p>
-<button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve storyboard</button>
+<button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve {noun}</button>
 <span id="msg"></span>
 <p class="muted">A person approves. Agents request approval; one approves only while you have granted a
 time-limited delegation (python -m studio_api.delegation).</p>
