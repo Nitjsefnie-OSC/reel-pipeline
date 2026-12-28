@@ -133,3 +133,36 @@ def test_a_plan_with_nan_is_invalid_and_voids_an_approval(service: Service, numb
     with pytest.raises(StudioError) as e:
         service.get_plan(P)
     assert e.value.code == "INVALID" and service.store.state(P) == ProjectState.IN_REVIEW
+
+
+SAY = {"op": "set", "shot": "s1", "field": "say", "value": "Two days on one charge."}
+
+
+def test_edit_plan_writes_logs_and_voids_an_approval(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    h = service.get_plan(P).hash
+    service.approve(P, h, "", "human", "http")
+    r = service.edit_plan(P, [SAY], h, "agent", "mcp")
+    assert r.state == ProjectState.IN_REVIEW and r.hash == service.get_plan(P).hash != h
+    assert service.get_plan(P).plan["shots"][0]["say"] == SAY["value"]
+    last = service.store.events(P)[-1]
+    assert (last.command, last.payload["replaced"], last.payload["ops"]) == ("edit_storyboard", h, [SAY])
+
+
+@pytest.mark.parametrize(
+    ("ops", "seen", "code"),
+    [([SAY], "0" * 16, "STALE"), ([{"op": "remove", "shot": "nope"}], None, "INVALID")],
+)
+def test_a_refused_edit_writes_nothing(service: Service, ops: list[Any], seen: str | None, code: str) -> None:
+    before = (service.root / P / "plan.json").read_bytes()
+    with pytest.raises(StudioError) as e:
+        service.edit_plan(P, ops, seen or service.get_plan(P).hash, "agent", "mcp")
+    assert e.value.code == code and (service.root / P / "plan.json").read_bytes() == before
+
+
+def test_the_plan_routes_read_and_edit(service: Service) -> None:
+    client = TestClient(create_app(service, TOKEN), base_url=BASE)
+    view = client.get(f"/api/projects/{P}/plan").json()
+    r = client.post(f"/api/projects/{P}/plan", json={"ops": [SAY], "hash": view["hash"]})
+    assert r.status_code == 200 and r.json()["state"] == "drafting"
+    assert client.get(f"/api/projects/{P}/plan").json()["plan"]["shots"][0]["say"] == SAY["value"]

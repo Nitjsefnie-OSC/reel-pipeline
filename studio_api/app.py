@@ -60,6 +60,11 @@ class SaveBody(BaseModel):
     hash: str  # the storyboard the page showed; the save is refused if it changed since
 
 
+class PlanEditBody(BaseModel):
+    ops: list[dict[str, JsonValue]]  # studio_api/schema/plan_ops.v1.json
+    hash: str  # the plan the caller read; the edit is refused if it changed since
+
+
 class ComposeBody(BaseModel):
     scene: int | None = None  # 1-based; None: every scene that still needs on-screen content
 
@@ -139,6 +144,11 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
     @app.get("/api/projects/{slug}/plan")
     def get_plan(slug: str) -> PlanView:
         return service.get_plan(slug)
+
+    @app.post("/api/projects/{slug}/plan")
+    def edit_plan(slug: str, body: PlanEditBody, request: Request) -> EditResult:
+        same_site(request)
+        return service.edit_plan(slug, body.ops, body.hash, actor_of(request), "http")
 
     @app.post("/api/projects/{slug}/compose")
     def compose(slug: str, body: ComposeBody, request: Request) -> EditResult:

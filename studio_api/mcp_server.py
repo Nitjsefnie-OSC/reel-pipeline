@@ -61,7 +61,7 @@ def create_server(service: Service) -> FastMCP:
     def list_projects() -> list[ProjectSummary]:
         """Every project, its state (drafting, in_review, approved, building, ...) and its kind. A "sheet" (an
         image storyboard) only supports request_approval: it has no scenes to get and nothing to build.
-        A "plan" is read with get_plan; approve_under_delegation takes its hash."""
+        A "plan" is read with get_plan (approve_under_delegation takes its hash), changed with edit_plan."""
         return call(service.list_projects)
 
     @mcp.tool
@@ -98,6 +98,13 @@ def create_server(service: Service) -> FastMCP:
     def get_plan(slug: str) -> PlanView:
         """A plan project's plan.json (shots: id, layers of blocks, say, durSec/durBeats), hash and state."""
         return call(service.get_plan, slug)
+
+    @mcp.tool
+    def edit_plan(slug: str, ops: list[dict[str, JsonValue]], plan_hash: str) -> EditResult:
+        """Change a plan with ops (set, setParam, setBlock, swapAsset, move, insert, remove; schema in
+        studio_api/schema/plan_ops.v1.json), all or nothing. plan_hash: from get_plan; a stale one is refused.
+        Editing an approved plan sends it back to review."""
+        return call(service.edit_plan, slug, ops, plan_hash, "agent", "mcp")
 
     @mcp.tool
     def check_renderable(slug: str) -> CheckResult:

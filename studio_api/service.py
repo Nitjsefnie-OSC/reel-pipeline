@@ -37,7 +37,7 @@ from studio_api.models import (
     write_text,
 )  # fmt: skip
 from studio_api.plan import load_plan, plan_problems
-from studio_api.plan_ops import plan_hash
+from studio_api.plan_ops import PlanConflict, PlanOpError, apply_ops, plan_hash
 from studio_api.policy import Verdict, evaluate, load_policy
 from studio_api.store import SLUG, Actor, AuditEvent, IllegalTransition, Refused, Store, Surface
 from studio_api.trace import Span, TraceSummary, read_spans, summarize
@@ -418,6 +418,31 @@ class Service:
             data.update(storyboard)
 
         return self._save(slug, {"replaced": seen_hash}, change, actor, surface, seen=seen_hash)
+
+    def edit_plan(
+        self, slug: str, ops: list[dict[str, JsonValue]], seen_hash: str, actor: Actor, surface: Surface
+    ) -> EditResult:
+        """Apply plan_ops to plan.json, all or nothing; refused (STALE) if it changed since `seen_hash`.
+        Logged like a storyboard edit: after review it voids the approval."""
+        if self.kind(slug) != "plan":
+            raise StudioError("NOT_FOUND", 404, f"project {slug!r} is not a plan project")
+        self._sync(slug)
+        payload: dict[str, JsonValue] = {"ops": list[JsonValue](ops), "replaced": seen_hash}
+        done: dict[str, str] = {}
+
+        def effect() -> object:
+            try:
+                new = apply_ops(self._plan(slug)[0], ops, seen_hash)
+            except PlanConflict as e:
+                raise StudioError("STALE", 409, str(e)) from e
+            except PlanOpError as e:
+                raise StudioError("INVALID", 400, str(e)) from e
+            done["hash"] = plan_hash(new)
+            return lambda: _write_json(self._folder(slug) / "plan.json", new)
+
+        command = "edit_draft" if self.store.state(slug) == ProjectState.DRAFTING else "edit_storyboard"
+        self.store.apply(slug, command, actor, surface, payload, effect=effect)
+        return EditResult(state=self.store.state(slug), hash=done["hash"])
 
     def _save(
         self,
