@@ -52,6 +52,10 @@ Kind = Literal["storyboard", "plan", "sheet"]
 KIND_FILES: dict[Kind, str] = {"storyboard": "storyboard.json", "plan": "plan.json", "sheet": "sheet.json"}
 
 
+def _no_constant(name: str) -> None:
+    raise ValueError(f"{name} is not a JSON number")
+
+
 def _kind_of(folder: Path) -> Kind | None:
     """The first of KIND_FILES the folder holds: a storyboard wins over a plan, a plan over a sheet."""
     return next((k for k, name in KIND_FILES.items() if (folder / name).exists()), None)
@@ -260,7 +264,7 @@ class Service:
         """plan.json as written and its hash; refused unless it validates as a plan."""
         path = self._folder(slug) / "plan.json"
         try:
-            data = json.loads(path.read_text("utf8"))
+            data = json.loads(path.read_text("utf8"), parse_constant=_no_constant)  # NaN can't be hashed
             load_plan(data)
         except (OSError, ValueError) as e:  # ValidationError is a ValueError
             raise StudioError("INVALID", 400, f"{slug}/plan.json is not a valid plan", str(e)[-2000:]) from e

@@ -98,7 +98,11 @@ class Inbox(App[None]):
                 f"  {v.verdict:5} {v.rule_id}  {v.subject}  {v.detail}".rstrip() for v in policy.verdicts
             ]
         else:
-            lines += ["", "image storyboard: no policy checks, look at it yourself"]
+            kind = self.service.kind(slug)
+            what = (
+                "plan: the policy does not check its say lines yet" if kind == "plan" else "image storyboard"
+            )
+            lines += ["", f"{what}: no policy checks, look at it yourself"]
         lines += ["", f"recent events ({'chain ok' if log.chain_ok else 'CHAIN BROKEN'})"]
         if not log.events:
             lines.append("  none yet")

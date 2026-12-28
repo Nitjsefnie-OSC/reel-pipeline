@@ -84,7 +84,8 @@ def test_the_delegation_cli_approves_a_plan(service: Service, monkeypatch: pytes
 
 def test_the_inbox_describes_a_plan(service: Service) -> None:
     service.request_approval(P, "agent", "mcp")
-    assert "in_review" in Inbox(service).describe(P)
+    text = Inbox(service).describe(P)
+    assert "in_review" in text and "plan: the policy" in text and "image storyboard" not in text
 
 
 def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None:
@@ -122,3 +123,12 @@ def test_an_agent_reads_the_plan_and_approves_it_over_mcp(service: Service) -> N
         TestClient(create_app(service, TOKEN), base_url=BASE).get(f"/api/projects/{P}/plan").json()["state"]
         == "approved"
     )
+
+
+def test_a_plan_with_nan_is_invalid_and_voids_an_approval(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    service.approve(P, service.get_plan(P).hash, "", "human", "http")
+    (service.root / P / "plan.json").write_text('{"shots": [{"durSec": NaN}]}', "utf8")
+    with pytest.raises(StudioError) as e:
+        service.get_plan(P)
+    assert e.value.code == "INVALID" and service.store.state(P) == ProjectState.IN_REVIEW
