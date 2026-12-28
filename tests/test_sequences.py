@@ -137,3 +137,14 @@ def test_a_shot_can_carry_fixed_layers_under_its_slot_block(tmp_path: Path) -> N
     }
     with pytest.raises(ValueError, match=r'unknown block "bg\.nope"'):
         load_library(write(tmp_path, bad))
+
+
+@pytest.mark.parametrize("style", ["doodle", "stickman", "silhouette"])
+def test_each_2d_style_covers_every_beat_with_varied_sequences(style: str) -> None:
+    mine = [s for s in SEQUENCES.values() if style in s.styles]
+    for role in ("hook", "proof", "payoff", "close"):
+        assert any(role in s.fits for s in mine), (style, role)
+    for s in mine:
+        assert len(s.variants) >= 2
+        for v in s.variants:  # a background under each slot, the words on top
+            assert all(x.layers and x.layers[0].block.startswith("bg.") for x in v.shots), (s.id, v.id)
