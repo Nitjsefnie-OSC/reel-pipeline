@@ -1,0 +1,63 @@
+# Renders a few diagram stills on two commits and puts them side by side.
+name: OSC diagram stills
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        required: true
+        type: string
+      after:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+jobs:
+  stills:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.before }}
+        path: before
+    - uses: actions/checkout@v4
+      with:
+        ref: ${{ inputs.after }}
+        path: after
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Render
+      run: |
+        set -euo pipefail
+        mkdir -p shots
+        cat > plans.mjs <<'JS'
+        import fs from "node:fs";
+        const ink = { ink: "#1C1C1E", accent: "#8E8E93" };
+        const plan = (aspect, block, params) => ({ plan: { schemaVersion: 1, project: "acme-demo", format: { aspect, fps: 30 },
+          shots: [{ id: "1", durSec: 3, say: "", layers: [{ block: "bg.solid", params: { color: "#FFFFFF" } }, { block, params: { ...params, ...ink } }] }] } });
+        const long = "Acme keeps every version of your plan in one place";
+        const all = {
+          "tall-030": plan("9:16", "diagram.callout", { label: long, x: 0.4, y: 0.3 }),
+          "tall-036": plan("9:16", "diagram.callout", { label: long, x: 0.4, y: 0.36 }),
+          "wide-025": plan("16:9", "diagram.callout", { label: long, x: 0.4, y: 0.25 }),
+          "wide-040": plan("16:9", "diagram.callout", { label: "Every version of your Acme plan stays", x: 0.4, y: 0.4 }),
+          "one-line": plan("9:16", "diagram.callout", { label: "Here", x: 0.4, y: 0.36 }),
+          "chart": plan("9:16", "diagram.chart", { values: ["40", 70, "100"], labels: ["Mon", "Tue", "Wed"] }),
+        };
+        for (const [k, v] of Object.entries(all)) fs.writeFileSync(`plan-${k}.json`, JSON.stringify(v));
+        JS
+        node plans.mjs
+        for side in before after; do
+          (cd $side && git rev-parse HEAD && npm ci --silent && npx remotion browser ensure > /dev/null
+           npx remotion bundle --out-dir=../b-$side --log=error
+           for p in ../plan-*.json; do n=$(basename "$p" .json); npx remotion still ../b-$side PlanFilm "../shots/${n#plan-}-$side.png" --props="$p" --frame=75 --scale=0.4 --log=error; done)
+        done
+        ls -la shots
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: stills
+        path: shots
