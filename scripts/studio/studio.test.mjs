@@ -132,6 +132,39 @@ test("a number only counts as sourced when it stands on its own", () => {
   );
 });
 
+const promised = (sb, sources) =>
+  checkStoryboard(sb, sources).warnings.filter((w) =>
+    w.includes("promises more than the facts"),
+  );
+
+test("words that promise more than the facts are flagged with their scene, never blocking", () => {
+  const sb = good();
+  sb.scenes[1].say = "Recordings become summaries Instantly.";
+  sb.scenes[1].screen = { title: "Guaranteed notes", icon: "never" };
+  const facts = { P1: "A summary takes 2 minutes." };
+  const w = promised(sb, facts);
+  assert.equal(w.length, 2, w.join("\n"));
+  assert.match(w[0], /^scene 2: "Instantly" /);
+  assert.match(w[1], /^scene 2: "Guaranteed" /);
+  assert.deepEqual(checkStoryboard(sb, facts).errors, []);
+  // Like the numbers: with no research there is nothing to compare with.
+  assert.deepEqual(promised(sb, {}), []);
+});
+
+test("a promising word the facts use, in any of its forms, is not flagged", () => {
+  const sb = good();
+  sb.scenes[0].say = "Parcels ship instantly, and labels never expire.";
+  const facts = { P1: "Instant labels.", P2: "Labels NEVER expire." };
+  assert.deepEqual(promised(sb, facts), []);
+  // Another product, whose facts back only one of the two.
+  assert.deepEqual(
+    promised(sb, { P1: "A plant sensor. Alerts are instant." }).map(
+      (w) => w.split(" promises")[0],
+    ),
+    ['scene 1: "never"'],
+  );
+});
+
 test("unknown sources and unknown scenes are errors; empty visuals are errors", () => {
   const sb = good();
   sb.findings.features[0].sources = ["P9"];
