@@ -117,7 +117,7 @@ def _dump(v: Any) -> str:
 
 def _norm(s: str) -> str:
     """Whole words with a space on each side, so "go" is not found inside " a logo "; any script."""
-    words = re.findall(r"[\w']+", s.lower().replace("\u2019", "'"))
+    words = [w.strip("'") for w in re.findall(r"[\w']+", s.lower().replace("\u2019", "'"))]
     return " " + " ".join(words) + " "
 
 
