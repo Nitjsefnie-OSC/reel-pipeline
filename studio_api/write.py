@@ -135,7 +135,7 @@ def _numbers(s: str) -> set[str]:
     # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
     # claim ledger (critique 2, C3) replaces this check.
     found = re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", s))  # 1,000 is 1000
-    found = [str(Decimal(n)) for n in found]  # any digit script: "٢٠" is 20
+    found = [format(Decimal(n), "f") for n in found]  # any digit script: "٢٠" is 20
     return {n.rstrip("0").rstrip(".") if "." in n else n for n in found}  # 1.50 is 1.5
 
 

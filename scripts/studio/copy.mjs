@@ -39,8 +39,8 @@ export const beatWords = (b) =>
       )
     : b.voice.max_words;
 
-// as WORD_SPLIT in studio_api/plan_import.py
-const WORD_SPLIT = /[\s\-\u2013\u2014/\u2026,.;:!?()[\]"\u201c\u201d&_+|*=<>]+/;
+// as words() in studio_api/plan_import.py: anything but letters, marks, digits and apostrophes splits
+const WORD_SPLIT = /[^\p{L}\p{M}\p{N}'’]+/u;
 // Words split on spaces and punctuation but not apostrophes, any script (marks stay in their word).
 // shortcut: Chinese, Japanese and Thai have no spaces, so a run counts as one word.
 export const words = (s) =>

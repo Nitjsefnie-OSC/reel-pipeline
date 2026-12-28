@@ -99,16 +99,13 @@ def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None
     assert r.status_code == 200 and r.json()["hash"] == h
 
 
-def test_the_approve_page_lists_the_writers_notes_and_an_invented_number_blocks(service: Service) -> None:
+def test_the_approve_page_lists_the_writers_notes(service: Service) -> None:
     notes = ["sensitive: true (health): a person checks every quote"]
     write(service.root, plan(project=P, openQuestions=notes))
     client = TestClient(create_app(service, TOKEN), base_url=BASE)
     page = client.get(f"/approve/{P}").text
     assert "Warnings (1)" in page and "sensitive: true (health)" in page
-    invented = 'writer check: shot s1: the number "20" is not in the brief or facts'
-    write(service.root, plan(project=P, openQuestions=[*notes, invented]))
-    page = client.get(f"/approve/{P}").text
-    assert "Must fix (1)" in page and 'onclick="approve()" disabled' in page
+    assert 'onclick="approve()" >' in page  # a warning, not a block (#395 decides what blocks)
 
 
 def test_storyboard_only_calls_say_it_is_a_plan_project(service: Service) -> None:

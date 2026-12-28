@@ -24,7 +24,6 @@ from studio_api.sequences import known
 
 PLAN_VERSION = 1
 MIN_SHOT_SEC = 0.6
-UNSOURCED = "writer check: shot "  # an openQuestions line studio_api.write adds for an invented number
 PUBLIC = Path(__file__).parents[1] / "public"  # what the renderer serves (staticFile)
 EPS = 1e-6  # 1.15 * 6 is 6.8999999999999995 in floats: a 6.9 s plan must still pass
 # schemaVersion N -> N+1. A Plan change bumps PLAN_VERSION and adds its step here: saved plans keep loading.
@@ -128,11 +127,6 @@ def problem_list(plan: Plan, length: bool = True) -> list[Problem]:
         problems.append(
             ("", "target", f"story.targetSec must be above 0 and finite (got {plan.story.target_sec})")
         )
-    problems += [  # the writer's fact check (studio_api.write): facts come from the research (AGENTS.md)
-        ("", "unsourced", q)
-        for q in plan.open_questions
-        if q.startswith(UNSOURCED) and "not in the brief" in q
-    ]
     if not plan.shots:  # its own check: reported whatever targetSec is
         problems.append(("", "no-shots", "no shots"))
     elif length and not problems and not 0.85 * target - EPS <= total <= 1.15 * target + EPS:

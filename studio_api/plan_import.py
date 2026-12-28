@@ -13,7 +13,6 @@ from typing import Any
 from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
 
 ASPECTS = ("9:16", "16:9", "1:1", "4:5")  # PlanFormat.aspect
-WORD_SPLIT = r"[\s\-\u2013\u2014/\u2026,.;:!?()\[\]\"\u201c\u201d&_+|*=<>]+"  # as words() in copy.mjs
 WORDS_PER_SEC = 2.5  # as scripts/studio/copy.mjs (a test keeps them equal)
 PLAN_KEYS = (
     "project",
@@ -31,8 +30,12 @@ def word_count(say: str) -> int:
 
 
 def words(say: str) -> list[str]:
-    """Tokens with a letter or digit, split on spaces and punctuation but not apostrophes (any script)."""
-    return [t for t in re.split(WORD_SPLIT, unicodedata.normalize("NFC", say)) if re.search(r"[^\W_]", t)]
+    """Runs of letters, marks, digits and apostrophes (any script); everything else splits, as in copy.mjs."""
+    keep = "".join(
+        c if unicodedata.category(c)[0] in "LMN" or c in "'\u2019" else " "
+        for c in unicodedata.normalize("NFC", say)
+    )
+    return [t for t in keep.split() if re.search(r"[^\W_]", t)]
 
 
 def scene_seconds(say: str, scene: str) -> float:

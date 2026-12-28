@@ -205,6 +205,12 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
         and _numbers("٢٠ days") == {"20"}
     )
     assert _norm("stay safe") in _norm("Remember: 'Stay safe'.")
+    for promise, line in [
+        ("Bosteza ya", "¡Bosteza ya!"),
+        ("ابدأ اليوم", "ابدأ اليوم\u06d4"),
+        ("stay calm", "\u2018Stay calm\u2019"),
+    ]:
+        assert _norm(promise) in _norm(line), line
     from studio_api.write import _repeats
 
     line = "We yawn to cool down our overheating brains."
