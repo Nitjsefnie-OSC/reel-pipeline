@@ -139,6 +139,7 @@ test("the new blocks: one shared list, unique, none legacy; drift throws", () =>
     "bg.paper",
     "bg.sky",
     "bg.solid",
+    "caption.karaoke",
     "char.crowd",
     "char.doodle",
     "char.silhouette",

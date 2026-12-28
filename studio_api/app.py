@@ -24,6 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, JsonValue
 
 from studio_api.models import Approval, BuildRun, Storyboard
+from studio_api.plan import load_plan, plan_problems
 from studio_api.service import (
     API_PORT,
     ApprovalRequest,
@@ -31,6 +32,7 @@ from studio_api.service import (
     BuildStatus,
     CheckResult,
     EditResult,
+    PlanView,
     PolicyReport,
     ProjectSummary,
     QaReport,
@@ -134,6 +136,10 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
         same_site(request)
         return service.save_storyboard(slug, body.storyboard, body.hash, actor_of(request), "http")
 
+    @app.get("/api/projects/{slug}/plan")
+    def get_plan(slug: str) -> PlanView:
+        return service.get_plan(slug)
+
     @app.post("/api/projects/{slug}/compose")
     def compose(slug: str, body: ComposeBody, request: Request) -> EditResult:
         same_site(request)
@@ -197,6 +203,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 
     @app.get("/approve/{slug}", response_class=HTMLResponse)
     def approve_page(slug: str) -> str:
+        noun = "plan" if service.kind(slug) == "plan" else "storyboard"
         if service.is_sheet(slug):  # an image storyboard: the person approves the sheet they see here
             sh = service.get_sheet(slug)
             state, h, must_fix, warnings = sh.state.value, sh.hash, [], []
@@ -205,6 +212,28 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
 {html.escape(str(sh.sheet.get("notes", "")))}</p>
 <p><img id="sheet" src="{sh.src}" alt="storyboard sheet" style="max-width:100%;border:1px solid #ccc"></p>
 <p>The automatic checks below don't run on an image storyboard: look at it yourself.</p>"""
+        elif service.kind(slug) == "plan":  # the plan's shots, readably; plan_problems are what must be fixed
+            pv = service.get_plan(slug)
+            state, h, warnings = pv.state.value, pv.hash, list[str]()
+            must_fix = plan_problems(load_plan(pv.plan))
+            blocked = bool(must_fix)
+            rows = "".join(
+                "<tr>"
+                + "".join(
+                    f"<td>{html.escape(str(x))}</td>"
+                    for x in (
+                        s.id,
+                        s.say,
+                        ", ".join(layer.block for layer in s.layers),
+                        f"{s.dur_sec} s" if s.dur_sec is not None else f"{s.dur_beats} beats",
+                    )
+                )
+                + "</tr>"
+                for s in load_plan(pv.plan).shots
+            )
+            what = f"""<p>Plan <code>{h}</code> · state <b>{state}</b>.</p>
+<table border="1" cellpadding="4" style="border-collapse:collapse">
+<tr><th>shot</th><th>say</th><th>blocks</th><th>length</th></tr>{rows}</table>"""
         else:
             sb = service.get_storyboard(slug)
             c = service.check(slug)
@@ -221,7 +250,7 @@ button{{font:inherit;padding:8px 18px}} code{{background:#eee;padding:1px 4px}} 
 <h2>Must fix ({len(must_fix)})</h2><ul>{_items(must_fix)}</ul>
 <h2>Warnings ({len(warnings)})</h2><ul>{_items(warnings)}</ul>
 <p><textarea id="notes" rows="3" cols="70" placeholder="Notes (optional)"></textarea></p>
-<button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve storyboard</button>
+<button id="ok" onclick="approve()" {"disabled" if blocked else ""}>Approve {noun}</button>
 <span id="msg"></span>
 <p class="muted">A person approves. Agents request approval; one approves only while you have granted a
 time-limited delegation (python -m studio_api.delegation).</p>

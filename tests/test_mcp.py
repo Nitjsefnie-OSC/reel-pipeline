@@ -19,7 +19,7 @@ TOOLS = {
     "request_approval",
     "approve_under_delegation",
     "start_build", "get_build_status", "cancel_build", "get_qa_report", "get_audit_log", "explain_policy",
-    "get_run_trace",
+    "get_run_trace", "get_plan",
 }  # fmt: skip
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="the storyboard checks run in node")

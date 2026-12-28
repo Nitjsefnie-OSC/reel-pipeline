@@ -348,7 +348,9 @@ uv run python -m studio_api.tui          # approvals inbox in the terminal
   history is detected (`get_audit_log` reports `chain_ok`).
 - **MCP tools:** `list_projects`, `create_project`, `draft_storyboard`, `get_storyboard`, `edit_scene`,
   `check_renderable`, `request_approval`, `approve_under_delegation`, `start_build`, `get_build_status`, `cancel_build`, `get_run_trace`, `get_qa_report`,
-  `explain_policy`, `get_audit_log`. `request_approval` returns the approve page's URL for a person.
+  `explain_policy`, `get_audit_log`, `get_plan`. `request_approval` returns the approve page's URL for a person.
+  A plan project (a folder with `plan.json` and no `storyboard.json`) is read with `get_plan` and approved with
+  its hash, like a storyboard.
 - **Delegation (away from the desk):** `uv run python -m studio_api.delegation grant --hours 8` lets agents approve
   for up to 24 hours (`approve_under_delegation`, or `python -m studio_api.delegation approve <slug>`). Every check
   still runs, the log names the approval `approve_delegated` with the grant, and `revoke` ends it early.

@@ -7,6 +7,9 @@ export type PlanLayer = {
   asset?: string;
 };
 
+/** One spoken word, in seconds from the start of its shot (studio_api.plan_timing writes them, PR #358). */
+export type ShotWord = { text: string; startSec: number; endSec: number };
+
 export type PlanShot = {
   id: string;
   layers: PlanLayer[];
@@ -18,6 +21,7 @@ export type PlanShot = {
   transitionIn?: string; // only "cut" so far
   proves?: string;
   audio?: string; // the shot's voice line, a path under public/ (studio_api.plan_timing)
+  words?: ShotWord[];
 };
 
 export type Plan = {

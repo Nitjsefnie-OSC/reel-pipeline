@@ -65,7 +65,7 @@ def active_grant(root: Path) -> dict[str, JsonValue] | None:
 
 
 def main(argv: list[str]) -> int:
-    from studio_api.models import ProjectState, Storyboard, load, storyboard_hash
+    from studio_api.models import ProjectState
     from studio_api.service import Service, StudioError, projects_dir
     from studio_api.store import IllegalTransition
 
@@ -109,8 +109,8 @@ def main(argv: list[str]) -> int:
         try:
             if service.store.state(args.slug) == ProjectState.DRAFTING:
                 service.request_approval(args.slug, "agent", "cli")
-            sb = load(Storyboard, service._storyboard_path(args.slug))
-            service.approve(args.slug, storyboard_hash(sb), "delegated", "agent", "cli", "approve_delegated")
+            h = service._current_hash(args.slug) or ""  # "" (unreadable) is refused as stale
+            service.approve(args.slug, h, "delegated", "agent", "cli", "approve_delegated")
         except (StudioError, IllegalTransition, ValueError) as exc:  # ValueError: a bad slug
             print(f"Not approved: {exc}", file=sys.stderr)
             return 3
