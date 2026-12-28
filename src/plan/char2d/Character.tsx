@@ -6,6 +6,7 @@ import {
   hash01,
   poseAt,
   skeleton,
+  type Body,
   type CharParams,
   type Expression,
   type Pt,
@@ -13,14 +14,23 @@ import {
 
 export type CharStyle = "stickman" | "doodle" | "silhouette";
 
-/** One rig, three looks: line weight, head size, fill and wobble. */
+const SAME: Body = { torso: 1, arm: 1, leg: 1 };
+
+/** One rig, three looks: line weight, head size, proportions, fill and wobble. */
 const LOOK: Record<
   CharStyle,
-  { headR: number; line: number; torso: number; wobble: number }
+  { headR: number; line: number; torso: number; wobble: number; body: Body }
 > = {
-  stickman: { headR: 25, line: 9, torso: 9, wobble: 0 },
-  doodle: { headR: 30, line: 5, torso: 5, wobble: 1 },
-  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0 },
+  stickman: { headR: 25, line: 9, torso: 9, wobble: 0, body: SAME },
+  // the doodle: a big round head (about a third of the figure), a filled bean body, short legs
+  doodle: {
+    headR: 33,
+    line: 6,
+    torso: 6,
+    wobble: 1,
+    body: { torso: 0.85, arm: 0.75, leg: 0.66 },
+  },
+  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0, body: SAME },
 };
 
 const f = (n: number) => n.toFixed(1);
@@ -172,6 +182,31 @@ const torsoShape = (s: ReturnType<typeof skeleton>): string => {
   return `M${p(top, 16)} L${p(waist, 11)} L${p(s.hip, 13)} L${p(s.hip, -13)} L${p(waist, -11)} L${p(top, -16)} Z`;
 };
 
+/** The doodle's body: a filled oval along the spine, from the hip to just under the head. */
+const Bean: React.FC<{
+  s: ReturnType<typeof skeleton>;
+  ink: string;
+  fill: string;
+  line: number;
+}> = ({ s, ink, fill, line }) => {
+  const dx = s.neck.x - s.hip.x;
+  const dy = s.neck.y - s.hip.y;
+  const len = Math.hypot(dx, dy);
+  const deg = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+  return (
+    <ellipse
+      cx={s.hip.x + dx * 0.5}
+      cy={s.hip.y + dy * 0.5}
+      rx={len * 0.3}
+      ry={len * 0.58}
+      transform={`rotate(${f(deg)},${f(s.hip.x + dx * 0.5)},${f(s.hip.y + dy * 0.5)})`}
+      fill={fill}
+      stroke={ink}
+      strokeWidth={line}
+    />
+  );
+};
+
 /** Robe, scarf or cap over a silhouette: plain shapes in the figure's own colour, no faces, no features. */
 const Garments: React.FC<{
   s: ReturnType<typeof skeleton>;
@@ -217,7 +252,7 @@ export const Figure: React.FC<{
   const L = LOOK[look];
   const silhouette = look === "silhouette";
   const { angles, pose } = poseAt(c.pose, c.poses, t);
-  const s = skeleton(angles, L.headR, Math.sin(t * 1.8 + seed));
+  const s = skeleton(angles, L.headR, Math.sin(t * 1.8 + seed), L.body);
   const boil = L.wobble ? Math.floor(frame / 4) * 31 + seed * 101 : 0;
   const line = (pts: Pt[], k: number, w = L.line) => (
     <path
@@ -231,13 +266,19 @@ export const Figure: React.FC<{
   );
   // silhouettes taper (upper limb wider than lower); line looks keep one stroke so the joints stay clean
   const n = across(s);
+  // the doodle's arms start at the edge of its bean body, not on the spine
+  const armOff = look === "doodle" ? 13 : 0;
+  const side = (p: Pt, off: number): Pt => ({
+    x: p.x + n.x * off,
+    y: p.y + n.y * off,
+  });
   const limb = (a: Pt, b: Pt, e: Pt, k: number, w: number, off: number) => {
-    if (!silhouette) return line([a, b, e], k);
+    if (!silhouette) {
+      const o = Math.abs(off) === 11 ? Math.sign(off) * armOff : 0;
+      return line([side(a, o), side(b, o), side(e, o)], k);
+    }
     // the limb hangs from the shoulder or hip joint, not the spine
-    const [a2, b2, e2] = [a, b, e].map((p) => ({
-      x: p.x + n.x * off,
-      y: p.y + n.y * off,
-    }));
+    const [a2, b2, e2] = [a, b, e].map((p) => side(p, off));
     return (
       <>
         {line([a2, b2], k, L.line * w)}
@@ -268,10 +309,16 @@ export const Figure: React.FC<{
           {line([s.neck, s.head], 6, 12)}
           <Garments s={s} r={L.headR} c={c} />
         </>
+      ) : look === "doodle" ? (
+        <Bean s={s} ink={c.color} fill={c.fill} line={L.line} />
       ) : (
         line([s.hip, s.neck], 4, L.torso)
       )}
       {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, 11)}
+      {look === "doodle" &&
+        [side(s.handB, -armOff), side(s.handF, armOff)].map((h, i) => (
+          <circle key={i} cx={h.x} cy={h.y} r={L.line * 0.75} fill={c.color} />
+        ))}
       <g transform={`translate(${f(s.head.x)},${f(s.head.y)})`}>
         {L.wobble ? (
           <path

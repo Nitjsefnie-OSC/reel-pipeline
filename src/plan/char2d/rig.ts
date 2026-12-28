@@ -136,16 +136,26 @@ const step = (p: Pt, deg: number, len: number): Pt => {
   return { x: p.x + Math.sin(r) * len, y: p.y + Math.cos(r) * len };
 };
 
+/** Limb length multipliers per look (the doodle is short and big-headed); 1 = LIMB as is. */
+export type Body = { torso: number; arm: number; leg: number };
+const SAME: Body = { torso: 1, arm: 1, leg: 1 };
+
 /** Joint positions for the angles, the lowest knee or foot on y = 0; `breath` (−1..1) stretches the torso a little. */
-export function skeleton(angles: Angles, headR: number, breath = 0): Skeleton {
+export function skeleton(
+  angles: Angles,
+  headR: number,
+  breath = 0,
+  body: Body = SAME,
+): Skeleton {
   if (angles.length !== N) throw new Error(`a pose has ${N} angles`);
   const [lean, head, aFs, aFe, aBs, aBe, lFh, lFk, lBh, lBk, lift] = angles;
   const hip0 = { x: 0, y: 0 };
-  const neck0 = step(hip0, 180 - lean, LIMB.torso * (1 + 0.015 * breath));
-  const kneeF = step(hip0, lFh, LIMB.thigh);
-  const kneeB = step(hip0, lBh, LIMB.thigh);
-  const footF = step(kneeF, lFh + lFk, LIMB.shin);
-  const footB = step(kneeB, lBh + lBk, LIMB.shin);
+  const torso = LIMB.torso * body.torso * (1 + 0.015 * breath);
+  const neck0 = step(hip0, 180 - lean, torso);
+  const kneeF = step(hip0, lFh, LIMB.thigh * body.leg);
+  const kneeB = step(hip0, lBh, LIMB.thigh * body.leg);
+  const footF = step(kneeF, lFh + lFk, LIMB.shin * body.leg);
+  const footB = step(kneeB, lBh + lBk, LIMB.shin * body.leg);
   const ground = Math.max(kneeF.y, kneeB.y, footF.y, footB.y) + lift;
   const up = (p: Pt): Pt => ({ x: p.x, y: p.y - ground });
   const neck = up(neck0);
@@ -153,8 +163,10 @@ export function skeleton(angles: Angles, headR: number, breath = 0): Skeleton {
     x: neck0.x * 0.88,
     y: neck0.y * 0.88,
   });
-  const elbowF = step(shoulder, lean + aFs, LIMB.upperArm);
-  const elbowB = step(shoulder, lean + aBs, LIMB.upperArm);
+  const upper = LIMB.upperArm * body.arm;
+  const fore = LIMB.foreArm * body.arm;
+  const elbowF = step(shoulder, lean + aFs, upper);
+  const elbowB = step(shoulder, lean + aBs, upper);
   return {
     hip: up(hip0),
     neck,
@@ -162,9 +174,9 @@ export function skeleton(angles: Angles, headR: number, breath = 0): Skeleton {
     head: step(neck, 180 - lean - head, headR + 3),
     headTilt: lean + head,
     elbowF,
-    handF: step(elbowF, lean + aFs + aFe, LIMB.foreArm),
+    handF: step(elbowF, lean + aFs + aFe, fore),
     elbowB,
-    handB: step(elbowB, lean + aBs + aBe, LIMB.foreArm),
+    handB: step(elbowB, lean + aBs + aBe, fore),
     kneeF: up(kneeF),
     footF: up(footF),
     kneeB: up(kneeB),
