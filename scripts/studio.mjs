@@ -29,7 +29,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { brandNameOf, composeScreens } from "./studio/compose.mjs";
 import { draft } from "./studio/draft.mjs";
-import { write } from "./studio/write.mjs";
+import { styleArg, write } from "./studio/write.mjs";
 import { doctor } from "./studio/doctor.mjs";
 import { renderPreviews } from "./studio/preview.mjs";
 import {
@@ -575,8 +575,7 @@ async function main() {
         aspect: aspectArg(args.aspect), // "" when not given: the project's format
         seconds: secondsArg(args.seconds) || null,
         seed: args.seed === true ? "" : String(args.seed || ""),
-        style:
-          args.style === true || !args.style ? "product" : String(args.style),
+        style: styleArg(args.style),
         model: args.model || MODEL,
       });
       return;

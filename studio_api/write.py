@@ -18,7 +18,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
@@ -82,6 +82,12 @@ class Script(_Step):
 
 class Words(_Step):
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=48)]  # on screen
+
+    @model_validator(mode="after")
+    def _six_words(self) -> Words:
+        if word_count(self.text) > 6:
+            raise ValueError(f"at most 6 words on screen (got {word_count(self.text)})")
+        return self
 
 
 class Slot(_Step):

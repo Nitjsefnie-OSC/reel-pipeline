@@ -59,6 +59,15 @@ export async function withRetries(
   }
 }
 
+/** "--style Doodle" -> a look the sequence library knows (Style in studio_api/sequences.py), else an error. */
+export function styleArg(v) {
+  if (v === undefined) return "product";
+  const styles = ["product", "doodle", "silhouette", "stickman", "flat"];
+  const s = String(v).toLowerCase();
+  if (v !== true && styles.includes(s)) return s;
+  throw new Error(`--style must be one of ${styles.join(", ")} (got ${v})`);
+}
+
 export async function write(
   slug,
   {
