@@ -20,10 +20,7 @@ import {
   textWidth,
 } from "./diagrams";
 
-/** The diagrams that show a measure: two sides compared, a value on a dial, a pointed-at part, a bar chart. */
-
-/** A text param as the plan wrote it, or "": these blocks never show the example text from blocks.json. */
-const text = (v: unknown) => (typeof v === "string" ? v : "");
+const text = (v: unknown) => (typeof v === "string" ? v : ""); // as written, never blocks.json's example text
 
 /** Two columns side by side (before/after, A vs B), split by a line; the winner's title is underlined in ink. */
 export const Compare: React.FC<DiagramProps> = ({
@@ -258,7 +255,6 @@ export const Chart: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
     0,
     ...values.map((_, i) => textWidth(shown(i, 1), A.label, 800)),
   );
-  // the bars leave room for the longest value (down to half the row, then the value shrinks or ellipsizes)
   const full = Math.max(
     (A.right - x0) * 0.5,
     Math.min((A.right - x0) * 0.75, A.right - x0 - widest - A.label * 0.4),
