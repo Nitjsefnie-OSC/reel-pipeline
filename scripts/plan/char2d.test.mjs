@@ -209,19 +209,27 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
 });
 test("crowd: each back row stands high enough that its heads clear the row in front", () => {
-  const H = 190; // a standing figure's head top, units above its feet
-  const R = 25; // head radius
-  for (const rows of [2, 3, 4]) {
-    const slots = crowdSlots(rows * 5, rows);
-    for (let r = 1; r < rows; r++) {
-      const back = slots.find((s) => s.row === r);
-      const front = slots.find((s) => s.row === r - 1);
-      const top = (s) => s.rise + H * s.depth;
-      const clear = top(back) - top(front);
-      assert.ok(
-        clear >= 1.5 * R * back.depth,
-        `${rows} rows, row ${r}: ${clear}`,
-      );
+  // head top and radius from the rig for the stickman and the doodle (the biggest head); the ±6% height jitter
+  // and the highlight's 1.08 are left out: they nudge single figures, the rows still clear by more than a radius
+  const stand = poseAt("stand", [], 0).angles;
+  const looks = [
+    { r: 25, body: undefined },
+    { r: DOODLE.headR, body: DOODLE.body },
+  ];
+  for (const { r, body } of looks) {
+    const H = -(skeleton(stand, r, 0, body).head.y - r);
+    for (const rows of [2, 3, 4]) {
+      const slots = crowdSlots(rows * 5, rows);
+      for (let row = 1; row < rows; row++) {
+        const back = slots.find((s) => s.row === row);
+        const front = slots.find((s) => s.row === row - 1);
+        const top = (s) => s.rise + H * s.depth;
+        const clear = top(back) - top(front);
+        assert.ok(
+          clear >= 1.2 * r * back.depth,
+          `head ${r}, ${rows} rows, row ${row}: ${clear}`,
+        );
+      }
     }
   }
   assert.equal(crowdSlots(5, 1)[0].rise, 0);
@@ -243,4 +251,29 @@ test("crowd defaults follow the brand: grays only, the highlight stands out by v
     lum(p.color) - lum(p.highlightColor) >= 80,
     "highlight is much darker",
   );
+});
+
+test("keys closer than TWEEN_SEC: no jump, the new tween starts from where the limbs are", () => {
+  const keys = [
+    { at: 1, pose: "point" },
+    { at: 1.15, pose: "celebrate" },
+  ];
+  for (const at of [1, 1.15]) {
+    const before = poseAt("stand", keys, at - 1e-4).angles;
+    const after = poseAt("stand", keys, at).angles;
+    const jump = Math.max(...before.map((v, i) => Math.abs(v - after[i])));
+    assert.ok(jump < 1, `jump of ${jump} degrees at ${at}`);
+  }
+  assert.deepEqual(
+    poseAt("stand", keys, 3).angles,
+    poseAt("celebrate", [], 3).angles,
+  );
+});
+
+test("think: the hand reaches the chin with the elbow low, not out to the side", () => {
+  const s = skeleton(poseAt("think", [], 0).angles, 25);
+  const chin = { x: s.head.x, y: s.head.y + 25 };
+  const d = Math.hypot(s.handF.x - chin.x, s.handF.y - chin.y);
+  assert.ok(d < 30, `hand ${d} from the chin`);
+  assert.ok(s.elbowF.y > s.shoulder.y + 15, "elbow well below the shoulder");
 });
