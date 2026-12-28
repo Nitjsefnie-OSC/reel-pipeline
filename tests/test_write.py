@@ -172,7 +172,8 @@ def test_outline_must_open_on_a_hook_and_end_on_a_close_and_screens_never_repeat
     def model(req: dict[str, Any]) -> Any:
         if req["step"] != "slots":
             return answer(req)
-        return {k: {"shows": SCRIPT["lines"][int(k.split(".")[0]) - 1]} for k in req["schema"]["properties"]}
+        line = SCRIPT["lines"]
+        return {k: {"shows": f'A card: "{line[int(k[0]) - 1]}"'} for k in req["schema"]["properties"]}
 
     seen: list[str] = []
     run(d, lambda req: seen.append(req["prompt"]) or model(req))
@@ -186,7 +187,10 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
         "religion",
         "money",
     ]
-    assert _sensitive("a jewelry shop, a taxi app, a lawn mower, a scholarship guide") == []
+    assert _sensitive("a jewelry shop, a taxi app, a lawn mower, a tennis court, a scholarship guide") == []
+    assert _sensitive("Is Ramadan fasting healthy?") == ["religion", "health"] and _sensitive("bitcoin") == [
+        "money"
+    ]
     assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
     assert _numbers("1.50 a cup") == {"1.5"} and _norm("Go.") not in _norm("A logo appears")
     assert _norm("Café") == " café "

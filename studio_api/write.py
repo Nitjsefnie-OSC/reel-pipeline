@@ -27,15 +27,16 @@ from studio_api.sequences import SEQUENCES, expand, pick_variant
 TRIES = 3  # answers that fail their schema before the run stops
 HISTORY = 10  # other projects' newest plans whose variants are avoided (critique 2, C1)
 Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
-# shortcut: a keyword list, not a classifier (critique 2, C4); upgrade when the C4-T1 test set exists.
+# shortcut: English keywords, not a classifier (critique 2, C4); upgrade when the C4-T1 test set exists.
 SENSITIVE = {
-    "religion": r"islam\w*|muslims?|quran\w*|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?|jewish"
-    r"|hindu\w*|pray\w*|halal|haram|fatwas?|sins?|sinful|scholars?|religio\w*|faiths?",
-    "health": r"health|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*|cancer|diet\w*|vaccin\w*"
-    r"|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
-    "law": r"laws?|lawyers?|legal\w*|courts?|lawsuits?|contracts?|visas?|divorce\w*",
-    "money": r"invest|investing|investments?|investors?|stocks?|crypto\w*|loans?|debts?|financ\w*|trading"
-    r"|mortgages?|tax|taxes|taxed|taxation",
+    "religion": r"islam\w*|muslims?|quran\w*|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?"
+    r"|jewish|hindu\w*|ramadan|mosques?|jesus|torah|pray\w*|halal|haram|fatwas?|sins?|sinful|scholars?"
+    r"|religio\w*|faiths?",
+    "health": r"health|healthy|healthcare|surger\w*|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*"
+    r"|cancer|diet\w*|vaccin\w*|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
+    "law": r"laws?|lawyers?|legal\w*|attorneys?|immigration|lawsuits?|visas?|divorce\w*",
+    "money": r"invest|investing|investments?|investors?|stocks?|crypto\w*|bitcoin|loans?|debts?|financ\w*"
+    r"|trading|mortgages?|tax|taxes|taxed|taxation",
 }
 
 
@@ -417,11 +418,12 @@ def _assemble(
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     for s in shots:
         screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
-        text = " ".join([s.get("say", ""), *re.findall(r'"([^"]*)"', screen)])  # the words heard or read
+        quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen
+        text = f"{s.get('say', '')} {quoted}"  # the words heard or read
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
-        if _norm(s.get("say", "")).strip() and _norm(s["say"]) in _norm(s["layers"][0]["params"]["shows"]):
+        if _norm(s.get("say", "")).strip() and _norm(s["say"]) in _norm(quoted):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
