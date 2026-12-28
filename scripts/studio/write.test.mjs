@@ -128,6 +128,7 @@ test("write takes an existing project's format and length; a 4xx is not retried"
         "utf8",
       ),
     );
+    assert.equal(saved.style, "product"); // the default look
     assert.deepEqual(
       [saved.aspect, saved.seconds, saved.brief, calls],
       ["16:9", 20, "why we yawn\nyawning facts", 1],

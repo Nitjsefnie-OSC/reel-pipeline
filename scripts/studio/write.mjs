@@ -66,6 +66,7 @@ export async function write(
     aspect = "", // "": the project's format, else 9:16
     seconds = null,
     seed = "",
+    style = "product", // the look: only sequences drawn in it are offered (doodle, silhouette, stickman, flat)
     model,
     timeoutMin = 10,
     ask = generate,
@@ -109,6 +110,7 @@ export async function write(
       seconds,
       seed,
       model,
+      style,
     });
   const t0 = Date.now();
   for (let i = 0; i < STEPS_MAX; i++) {
