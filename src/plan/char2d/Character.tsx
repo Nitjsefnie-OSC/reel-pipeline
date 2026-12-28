@@ -278,6 +278,16 @@ export const Figure: React.FC<{
       </>
     );
   };
+  // the doodle's hands: a dot at the end of each arm, drawn with its arm so the body covers the back one
+  const hand = (h: Pt, off: number) =>
+    look === "doodle" && (
+      <circle
+        cx={side(h, off).x}
+        cy={side(h, off).y}
+        r={L.line * 0.75}
+        fill={c.color}
+      />
+    );
   const talking = c.talking || pose === "talk";
   // a mouth that opens and closes in an uneven rhythm, not a metronome
   const open = talking
@@ -287,6 +297,7 @@ export const Figure: React.FC<{
   return (
     <g>
       {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -limbOff)}
+      {hand(s.handB, -armOff)}
       {limb(s.hip, s.kneeB, s.footB, 2, 1.15, -legOff)}
       {limb(s.hip, s.kneeF, s.footF, 3, 1.15, legOff)}
       {silhouette ? (
@@ -307,10 +318,7 @@ export const Figure: React.FC<{
         line([s.hip, s.neck], 4, L.torso)
       )}
       {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, limbOff)}
-      {look === "doodle" &&
-        [side(s.handB, -armOff), side(s.handF, armOff)].map((h, i) => (
-          <circle key={i} cx={h.x} cy={h.y} r={L.line * 0.75} fill={c.color} />
-        ))}
+      {hand(s.handF, armOff)}
       <g transform={`translate(${f(s.head.x)},${f(s.head.y)})`}>
         {L.wobble ? (
           <path
