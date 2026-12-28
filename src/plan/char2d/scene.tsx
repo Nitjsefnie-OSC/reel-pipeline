@@ -7,6 +7,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { SPRING } from "../../kit/motion/tokens";
+import { useTheme } from "../../kit/motion/theme";
 import { Figure, type CharStyle } from "./Character";
 import { charParams, crowdSlots, hash01, POSES } from "./rig";
 
@@ -264,6 +265,124 @@ export const DoodleLayer: React.FC<{ params: Record<string, unknown> }> = ({
         })}
       </g>
     </svg>
+  );
+};
+
+/** A thought cloud around an ellipse: `n` round bumps between points on it (clockwise, so each arc bulges out). */
+const cloudPath = (rx: number, ry: number, n = 11): string => {
+  const pts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return [Math.cos(a) * rx, Math.sin(a) * ry];
+  });
+  const bump = (Math.PI * (rx + ry)) / n / 1.6;
+  const arcs = pts.map((_, i) => {
+    const [x, y] = pts[(i + 1) % n];
+    return `A${bump.toFixed(1)},${bump.toFixed(1)} 0 0 1 ${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)} ${arcs.join(" ")} Z`;
+};
+
+/**
+ * fx.bubble: a speech or thought bubble with text that pops in at `at` from its tail; x/y its centre, w/h its size,
+ * tailX/tailY where the tail points (canvas fractions, usually the speaker's head).
+ */
+export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
+  params,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  const theme = useTheme();
+  const thought = low(params.kind) === "thought";
+  const w = num(params.w, 0.6) * width;
+  const h = num(params.h, 0.12) * height;
+  const cx = num(params.x, 0.5) * width;
+  const cy = num(params.y, 0.4) * height;
+  const tx = num(params.tailX, 0.5) * width - cx; // the tail tip, from the centre
+  const ty = num(params.tailY, 0.55) * height - cy;
+  const ink = str(params.color, "#1C1C1E");
+  const fill = str(params.fill, "#FFFFFF");
+  const stroke = num(params.weight, 6);
+  const pop = spring({
+    frame: frame - num(params.at, 0) * fps,
+    fps,
+    config: SPRING.pop,
+  });
+  // the tail leaves the bubble's edge on the line toward its tip
+  const len = Math.hypot(tx, ty) || 1;
+  const [ux, uy] = [tx / len, ty / len];
+  const edge = 1 / Math.hypot(ux / (w / 2), uy / (h / 2)); // centre to the ellipse's edge along the tail
+  const base = (side: number, k = 0.85) =>
+    `${(ux * edge * k - uy * side * w * 0.07).toFixed(1)},${(uy * edge * k + ux * side * w * 0.07).toFixed(1)}`;
+  const r = Math.min(w, h) * 0.38;
+  return (
+    <AbsoluteFill>
+      <svg
+        width={width}
+        height={height}
+        style={{ position: "absolute", inset: 0, overflow: "visible" }}
+      >
+        <g
+          transform={`translate(${cx.toFixed(1)},${cy.toFixed(1)}) translate(${(tx * (1 - pop)).toFixed(1)},${(ty * (1 - pop)).toFixed(1)}) scale(${pop.toFixed(4)})`}
+          fill={fill}
+          stroke={ink}
+          strokeWidth={stroke}
+          strokeLinejoin="round"
+        >
+          {thought ? (
+            <>
+              {[0.62, 0.8].map((k, i) => (
+                <circle
+                  key={i}
+                  cx={tx * k + ux * edge * (1 - k) * 0.6}
+                  cy={ty * k + uy * edge * (1 - k) * 0.6}
+                  r={Math.min(w, h) * (0.07 - i * 0.025)}
+                />
+              ))}
+              <path d={cloudPath(w / 2.3, h / 2.3)} />
+            </>
+          ) : (
+            <>
+              <path
+                d={`M${base(-1)} L${tx.toFixed(1)},${ty.toFixed(1)} L${base(1)} Z`}
+              />
+              <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={r} />
+              {/* cover the tail's root so it joins the rounded box with no seam */}
+              <path
+                d={`M${base(-1, 0.7)} L${base(0, 1.0)} L${base(1, 0.7)} Z`}
+                stroke="none"
+              />
+            </>
+          )}
+        </g>
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          left: cx - w / 2,
+          top: cy - h / 2,
+          width: w,
+          height: h,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          textAlign: "center",
+          padding: `0 ${w * 0.1}px`,
+          boxSizing: "border-box",
+          fontFamily: theme.display,
+          fontWeight: 700,
+          fontSize: num(params.size, 0.05) * width,
+          lineHeight: 1.15,
+          color: ink,
+          opacity: interpolate(pop, [0.6, 1], [0, 1], {
+            extrapolateLeft: "clamp",
+            extrapolateRight: "clamp",
+          }),
+          transform: `scale(${pop.toFixed(4)})`,
+        }}
+      >
+        {str(params.text, "")}
+      </div>
+    </AbsoluteFill>
   );
 };
 

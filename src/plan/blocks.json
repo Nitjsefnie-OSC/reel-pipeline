@@ -153,6 +153,24 @@
         "ink": "#1C1C1E",
         "accent": "#8E8E93"
       }
+    },
+    {
+      "id": "fx.bubble",
+      "params": {
+        "kind": "speech",
+        "text": "",
+        "x": 0.5,
+        "y": 0.4,
+        "w": 0.6,
+        "h": 0.12,
+        "tailX": 0.5,
+        "tailY": 0.55,
+        "at": 0,
+        "size": 0.05,
+        "color": "#1C1C1E",
+        "fill": "#FFFFFF",
+        "weight": 6
+      }
     }
   ]
 }

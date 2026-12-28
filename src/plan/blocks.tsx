@@ -14,6 +14,7 @@ import { KineticLine, ThemeProvider } from "../kit/motion";
 import { CharacterLayer, type CharStyle } from "./char2d/Character";
 import {
   CrowdLayer,
+  BubbleLayer,
   DoodleLayer,
   IconLayer,
   PaperLayer,
@@ -239,6 +240,7 @@ const NEW_BLOCKS: Record<string, React.FC<BlockProps>> = {
   "caption.karaoke": Karaoke,
   "diagram.flow": diagram("diagram.flow", Flow),
   "diagram.process": diagram("diagram.process", Process),
+  "fx.bubble": ParamsBlock("fx.bubble", BubbleLayer),
 };
 sameIds(
   shared.blocks.map((b) => b.id),

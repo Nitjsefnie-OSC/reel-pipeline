@@ -189,7 +189,9 @@ test("crowd: every figure once, back rows first and smaller, rows centred", () =
 
 test("blocks.json: the scene blocks are listed with defaults", () => {
   const { blocks } = JSON.parse(readFileSync("src/plan/blocks.json", "utf8"));
-  for (const id of "prop.icon bg.sky bg.paper fx.doodle char.crowd".split(" "))
+  for (const id of "prop.icon bg.sky bg.paper fx.doodle fx.bubble char.crowd".split(
+    " ",
+  ))
     assert.ok(blocks.find((b) => b.id === id)?.params, id);
 });
 
