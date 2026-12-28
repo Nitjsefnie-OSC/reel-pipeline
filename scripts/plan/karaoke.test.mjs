@@ -60,13 +60,14 @@ test("lines hold perLine words, pages two lines; sentence ends close a page, com
 
 test("Dr., U.S. and ... don't end a page; a quote after a stop does; Urdu ۔ and ، work like . and ,", () => {
   const w = timedWords(
-    "Dr. Smith of Acme Inc. met U.S. officials. Wait... what?! “Stop.” ایک، دو تین۔ چار",
+    "Dr. J. Smith of Acme Inc. met U.S. officials. Wait... what?! “Stop.” ایک، دو تین۔ چار",
     undefined,
     30,
     300,
   );
   assert.deepEqual(chunkPages(w, 4, 2, 300).map(texts), [
-    ["Dr. Smith of Acme", "Inc. met U.S. officials."],
+    ["Dr. J. Smith of", "Acme Inc. met U.S."],
+    ["officials."],
     ["Wait...", "what?!"],
     ["“Stop.”"],
     ["ایک،", "دو تین۔"],

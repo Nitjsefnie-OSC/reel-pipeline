@@ -33,9 +33,9 @@ export function timedWords(
 const CLOSERS = `["')\\]”’»]?$`;
 const CLAUSE_END = new RegExp(`(?:[,;:،؛…]|\\.\\.\\.)${CLOSERS}`);
 const SENTENCE_END = new RegExp(`[.!?؟۔]${CLOSERS}`);
-// "Dr." and "U.S." end in a full stop but not a sentence
+// "Dr.", "J." and "U.S." end in a full stop but not a sentence
 const NOT_AN_END =
-  /^(?:(?:\p{L}\.){2,}|(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co|vs|etc)\.)$/u;
+  /^(?:(?:\p{L}\.){2,}|(?:\p{Lu}|Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|Inc|Ltd|Co|No|Fig|vs|etc|approx)\.)$/u;
 
 /**
  * Lines of at most `perLine` words (a clause or sentence end closes a line early), pages of at most `maxLines`
