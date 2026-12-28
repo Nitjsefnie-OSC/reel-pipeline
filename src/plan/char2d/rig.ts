@@ -39,7 +39,7 @@ const BASE: Record<PoseName, Angles> = {
   stand:     [0,   0,   14,   4, -14,  -4,   7,   0,  -7,   0,  0],
   walk:      [3,   0,    0,   8,   0,   8,   0,  -6,   0,  -6,  0],
   point:     [4,   6,   92,  -4, -12,  -4,   9,   0,  -6,   0,  0],
-  think:     [0,  10,   70, 159, -14,  -4,   6,   0,  -6,   0,  0],
+  think:     [0,  10,   50, 149, -14,  -4,   6,   0,  -6,   0,  0],
   wave:      [0,  -4,  115,  55, -14,  -4,   7,   0,  -7,   0,  0],
   sit:       [0,   0,   38,  14, -38, -14,  78,-140, -78, 140,  0],
   shrug:     [0,  10,   48,  72, -48, -72,   7,   0,  -7,   0,  0],
@@ -85,25 +85,24 @@ export const TWEEN_SEC = 0.4;
 export type PoseKey = { at: number; pose: PoseName };
 
 /**
- * The joint angles at time t: the base pose, then each key's pose from its `at`, tweened over TWEEN_SEC.
- * shortcut: a key less than TWEEN_SEC after the previous one starts from the previous pose's full angles (a small
- * jump); blend from the in-between state if plans start stacking keys that close.
+ * The joint angles at time t: the base pose, then each key's pose from its `at`, tweened over TWEEN_SEC from
+ * wherever the limbs were (a key that lands mid-tween blends from the in-between state, so nothing jumps).
  */
-export function poseAt(base: PoseName, keys: readonly PoseKey[], t: number) {
-  let from = base;
-  let to = base;
-  let since = Infinity;
-  for (const k of keys) {
-    if (k.at > t) break;
-    from = to;
-    to = k.pose;
-    since = t - k.at;
-  }
-  const w = since >= TWEEN_SEC ? 1 : easeOutBack(since / TWEEN_SEC);
-  const a = anglesOf(from, t);
+export function poseAt(
+  base: PoseName,
+  keys: readonly PoseKey[],
+  t: number,
+): { angles: number[]; pose: PoseName; weight: number } {
+  let j = -1;
+  while (j + 1 < keys.length && keys[j + 1].at <= t) j++;
+  if (j < 0) return { angles: anglesOf(base, t), pose: base, weight: 1 };
+  const to = keys[j].pose;
+  const since = t - keys[j].at;
   const b = anglesOf(to, t);
-  const angles = w === 1 ? b : a.map((v, i) => v + (b[i] - v) * w);
-  return { angles, pose: to, weight: w };
+  if (since >= TWEEN_SEC) return { angles: b, pose: to, weight: 1 };
+  const w = easeOutBack(since / TWEEN_SEC);
+  const a = poseAt(base, keys.slice(0, j), t).angles; // the state before this key, still moving
+  return { angles: a.map((v, i) => v + (b[i] - v) * w), pose: to, weight: w };
 }
 
 export type Pt = { x: number; y: number };
