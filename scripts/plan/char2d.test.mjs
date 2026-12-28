@@ -206,3 +206,28 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   assert.ok(near(plain.hip.y, -91.314246) && near(plain.neck.y, -149.314246));
   assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
 });
+
+test("keys closer than TWEEN_SEC: no jump, the new tween starts from where the limbs are", () => {
+  const keys = [
+    { at: 1, pose: "point" },
+    { at: 1.15, pose: "celebrate" },
+  ];
+  for (const at of [1, 1.15]) {
+    const before = poseAt("stand", keys, at - 1e-4).angles;
+    const after = poseAt("stand", keys, at).angles;
+    const jump = Math.max(...before.map((v, i) => Math.abs(v - after[i])));
+    assert.ok(jump < 1, `jump of ${jump} degrees at ${at}`);
+  }
+  assert.deepEqual(
+    poseAt("stand", keys, 3).angles,
+    poseAt("celebrate", [], 3).angles,
+  );
+});
+
+test("think: the hand reaches the chin with the elbow low, not out to the side", () => {
+  const s = skeleton(poseAt("think", [], 0).angles, 25);
+  const chin = { x: s.head.x, y: s.head.y + 25 };
+  const d = Math.hypot(s.handF.x - chin.x, s.handF.y - chin.y);
+  assert.ok(d < 30, `hand ${d} from the chin`);
+  assert.ok(s.elbowF.y > s.shoulder.y + 15, "elbow well below the shoulder");
+});
