@@ -3,7 +3,9 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import {
   blinking,
   charParams,
+  DOODLE,
   hash01,
+  NEUTRAL_BODY,
   poseAt,
   skeleton,
   type Body,
@@ -14,23 +16,15 @@ import {
 
 export type CharStyle = "stickman" | "doodle" | "silhouette";
 
-const SAME: Body = { torso: 1, arm: 1, leg: 1 };
-
 /** One rig, three looks: line weight, head size, proportions, fill and wobble. */
 const LOOK: Record<
   CharStyle,
   { headR: number; line: number; torso: number; wobble: number; body: Body }
 > = {
-  stickman: { headR: 25, line: 9, torso: 9, wobble: 0, body: SAME },
+  stickman: { headR: 25, line: 9, torso: 9, wobble: 0, body: NEUTRAL_BODY },
   // the doodle: a big round head (about a third of the figure), a filled bean body, short legs
-  doodle: {
-    headR: 33,
-    line: 6,
-    torso: 6,
-    wobble: 1,
-    body: { torso: 0.85, arm: 0.75, leg: 0.66 },
-  },
-  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0, body: SAME },
+  doodle: { ...DOODLE, line: 6, torso: 6, wobble: 1 },
+  silhouette: { headR: 16, line: 14, torso: 0, wobble: 0, body: NEUTRAL_BODY },
 };
 
 const f = (n: number) => n.toFixed(1);
@@ -272,13 +266,11 @@ export const Figure: React.FC<{
     x: p.x + n.x * off,
     y: p.y + n.y * off,
   });
+  const limbOff = silhouette ? 11 : armOff; // silhouette arms hang from the shoulder joint
+  const legOff = silhouette ? 6 : 0; // silhouette legs from the hip joints
   const limb = (a: Pt, b: Pt, e: Pt, k: number, w: number, off: number) => {
-    if (!silhouette) {
-      const o = Math.abs(off) === 11 ? Math.sign(off) * armOff : 0;
-      return line([side(a, o), side(b, o), side(e, o)], k);
-    }
-    // the limb hangs from the shoulder or hip joint, not the spine
     const [a2, b2, e2] = [a, b, e].map((p) => side(p, off));
+    if (!silhouette) return line([a2, b2, e2], k);
     return (
       <>
         {line([a2, b2], k, L.line * w)}
@@ -294,9 +286,9 @@ export const Figure: React.FC<{
   const blink = blinking(frame, seed);
   return (
     <g>
-      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -11)}
-      {limb(s.hip, s.kneeB, s.footB, 2, 1.15, -6)}
-      {limb(s.hip, s.kneeF, s.footF, 3, 1.15, 6)}
+      {limb(s.shoulder, s.elbowB, s.handB, 1, 0.8, -limbOff)}
+      {limb(s.hip, s.kneeB, s.footB, 2, 1.15, -legOff)}
+      {limb(s.hip, s.kneeF, s.footF, 3, 1.15, legOff)}
       {silhouette ? (
         <>
           <path
@@ -314,7 +306,7 @@ export const Figure: React.FC<{
       ) : (
         line([s.hip, s.neck], 4, L.torso)
       )}
-      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, 11)}
+      {limb(s.shoulder, s.elbowF, s.handF, 5, 0.8, limbOff)}
       {look === "doodle" &&
         [side(s.handB, -armOff), side(s.handF, armOff)].map((h, i) => (
           <circle key={i} cx={h.x} cy={h.y} r={L.line * 0.75} fill={c.color} />

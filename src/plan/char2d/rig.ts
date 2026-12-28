@@ -138,14 +138,19 @@ const step = (p: Pt, deg: number, len: number): Pt => {
 
 /** Limb length multipliers per look (the doodle is short and big-headed); 1 = LIMB as is. */
 export type Body = { torso: number; arm: number; leg: number };
-const SAME: Body = { torso: 1, arm: 1, leg: 1 };
+export const NEUTRAL_BODY: Body = { torso: 1, arm: 1, leg: 1 };
+/** The doodle look: a big round head (about a third of the figure), short torso, arms and legs. */
+export const DOODLE = {
+  headR: 33,
+  body: { torso: 0.85, arm: 0.75, leg: 0.66 } as Body,
+};
 
 /** Joint positions for the angles, the lowest knee or foot on y = 0; `breath` (−1..1) stretches the torso a little. */
 export function skeleton(
   angles: Angles,
   headR: number,
   breath = 0,
-  body: Body = SAME,
+  body: Body = NEUTRAL_BODY,
 ): Skeleton {
   if (angles.length !== N) throw new Error(`a pose has ${N} angles`);
   const [lean, head, aFs, aFe, aBs, aBe, lFh, lFk, lBh, lBk, lift] = angles;

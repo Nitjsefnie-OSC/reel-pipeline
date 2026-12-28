@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   blinking,
+  DOODLE,
   EXPRESSIONS,
   POSES,
   TWEEN_SEC,
@@ -195,10 +196,10 @@ test("blocks.json: the scene blocks are listed with defaults", () => {
 test("skeleton body proportions: shorter limbs and torso give a big-headed figure", () => {
   const a = poseAt("stand", [], 0).angles;
   const plain = skeleton(a, 25);
-  const doodle = skeleton(a, 36, 0, { torso: 0.85, arm: 0.75, leg: 0.66 });
-  const top = (s, r) => s.head.y - r; // the top of the head
+  const { headR, body } = DOODLE; // the values the char.doodle look draws with
+  const doodle = skeleton(a, headR, 0, body);
   assert.ok(doodle.hip.y > plain.hip.y, "the hip sits lower on short legs");
-  const ratio = 72 / -top(doodle, 36);
+  const ratio = (2 * headR) / -(doodle.head.y - headR);
   assert.ok(ratio > 0.3 && ratio < 0.45, `head is ${ratio} of the figure`);
   assert.deepEqual(skeleton(a, 25, 0, undefined), plain); // no body: unchanged
 });
