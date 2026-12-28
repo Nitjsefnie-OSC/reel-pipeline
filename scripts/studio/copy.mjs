@@ -39,11 +39,11 @@ export const beatWords = (b) =>
       )
     : b.voice.max_words;
 
-// Words split on spaces, hyphens and slashes, any script (marks stay in their word).
+// Words split on spaces and punctuation but not apostrophes, any script (marks stay in their word).
 // shortcut: Chinese, Japanese and Thai have no spaces, so a run counts as one word.
 export const words = (s) =>
   String(s || "")
-    .split(/[\s\-\u2013\u2014/]+/)
+    .split(/[\s\-\u2013\u2014/\u2026,.;:!?()"]+/)
     .filter((t) => /[\p{L}\p{N}]/u.test(t)).length;
 
 /** Estimated narration seconds of one line / of the whole storyboard. */

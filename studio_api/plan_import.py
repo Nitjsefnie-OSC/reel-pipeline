@@ -26,7 +26,7 @@ SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives
 
 def word_count(say: str) -> int:
     return sum(
-        1 for t in re.split(r"[\s\-\u2013\u2014/]+", say) if re.search(r"[^\W_]", t)
+        1 for t in re.split(r"[\s\-\u2013\u2014/\u2026,.;:!?()\"]+", say) if re.search(r"[^\W_]", t)
     )  # words() in copy.mjs
 
 

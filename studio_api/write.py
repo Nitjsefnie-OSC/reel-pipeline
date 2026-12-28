@@ -14,6 +14,7 @@ import json
 import re
 import sys
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -116,7 +117,7 @@ def _dump(v: Any) -> str:
 
 
 def _norm(s: str) -> str:
-    """Whole words with a space on each side, so "go" is not found inside " a logo "; any script."""
+    """Whole words with a space on each side, so "go" is not found inside " a logo " (scripts with spaces)."""
     words = [w.strip("'") for w in re.findall(r"[\w']+", s.lower().replace("\u2019", "'"))]
     return " " + " ".join(words) + " "
 
@@ -125,6 +126,7 @@ def _numbers(s: str) -> set[str]:
     # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
     # claim ledger (critique 2, C3) replaces this check.
     found = re.findall(r"\d+(?:\.\d+)?", re.sub(r"(?<=\d),(?=\d{3}\b)", "", s))  # 1,000 is 1000
+    found = [str(Decimal(n)) for n in found]  # any digit script: "٢٠" is 20
     return {n.rstrip("0").rstrip(".") if "." in n else n for n in found}  # 1.50 is 1.5
 
 
@@ -428,7 +430,8 @@ def _assemble(
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
-        if _norm(s.get("say", "")).strip() and _norm(s["say"]) in _norm(quoted):
+        said = _norm(s.get("say", ""))  # a short line inside a longer quote adds words: not a repeat
+        if said.strip() and (said == _norm(quoted) or (len(said.split()) >= 4 and said in _norm(quoted))):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')
