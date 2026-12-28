@@ -12,6 +12,7 @@ from fastmcp.exceptions import ToolError
 from test_plan import plan  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
+from studio_api.cli_build import begin, end
 from studio_api.delegation import grant
 from studio_api.delegation import main as delegation_main
 from studio_api.mcp_server import create_server
@@ -199,3 +200,26 @@ def test_an_agent_edits_the_plan_over_mcp(service: Service) -> None:
             return done.structured_content
 
     assert asyncio.run(go())["hash"] == service.get_plan(P).hash
+
+
+def test_only_the_approved_plan_can_be_built(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    with pytest.raises(IllegalTransition):  # in review: nothing approved yet
+        begin(service, P)
+    service.approve(P, service.get_plan(P).hash, "", "human", "http")
+    service.check_buildable(P, {})
+    (service.root / P / "approval.json").write_text(
+        json.dumps({"approvedAt": "x", "hash": "0" * 16, "notes": "", "warnings": 0, "gaps": []}), "utf8"
+    )
+    with pytest.raises(StudioError) as e:  # approval.json alone is not proof
+        service.check_buildable(P, {})
+    assert e.value.code == "NOT_APPROVED"
+
+
+def test_an_approved_plan_build_is_logged(service: Service) -> None:
+    service.request_approval(P, "agent", "mcp")
+    service.approve(P, service.get_plan(P).hash, "", "human", "http")
+    run_id = begin(service, P)
+    assert service.store.state(P) == ProjectState.BUILDING
+    end(service, P, run_id, 0)
+    assert service.store.state(P) == ProjectState.BUILT
