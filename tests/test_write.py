@@ -199,7 +199,11 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
 
     assert word_count("Qué difícil es aprender también") == 5 and word_count("Это моя строка") == 3
     assert word_count("नमस्ते दुनिया") == 2 == word_count("مَرْحَبًا بِكَ") and word_count("well-known A/B") == 4
-    assert word_count("Wait...what, yes,no (a…b)") == 6 and _numbers("٢٠ days") == {"20"}
+    assert (
+        word_count("Wait...what, yes,no (a…b) R&D") == 8
+        and _norm("नमस्ते") == " नमस्ते "
+        and _numbers("٢٠ days") == {"20"}
+    )
     assert _norm("stay safe") in _norm("Remember: 'Stay safe'.")
 
 

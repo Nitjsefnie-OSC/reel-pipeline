@@ -23,6 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 from studio_api.blocks import SCENES
 from studio_api.plan import _publish, load_plan, plan_problems, shot_seconds
 from studio_api.plan_import import ASPECTS, WORDS_PER_SEC, word_count
+from studio_api.plan_import import words as split_words
 from studio_api.sequences import SEQUENCES, expand, pick_variant
 
 TRIES = 3  # answers that fail their schema before the run stops
@@ -118,7 +119,7 @@ def _dump(v: Any) -> str:
 
 def _norm(s: str) -> str:
     """Whole words with a space on each side, so "go" is not found inside " a logo " (scripts with spaces)."""
-    words = [w.strip("'") for w in re.findall(r"[\w']+", s.lower().replace("\u2019", "'"))]
+    words = [w.strip("'") for w in split_words(s.lower().replace("\u2019", "'"))]
     return " " + " ".join(words) + " "
 
 
@@ -420,9 +421,7 @@ def _assemble(
         "openQuestions": open_questions,
     }
     problems: list[str] = []
-    known = _numbers(
-        f"{run.brief.brief} {run.research} {target:g} {outline.core_promise}"
-    )  # the whole research, not the prompt's cut
+    known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
     for s in shots:
         screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
         quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen

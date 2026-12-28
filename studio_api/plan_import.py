@@ -7,11 +7,13 @@ A storyboard scene becomes one shot with one `legacy.<scene>` layer. The shot ke
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Any
 
 from studio_api.blocks import MIN_SEC, SCENE_MIN_SEC
 
 ASPECTS = ("9:16", "16:9", "1:1", "4:5")  # PlanFormat.aspect
+WORD_SPLIT = r"[\s\-\u2013\u2014/\u2026,.;:!?()\[\]\"\u201c\u201d&_+|*=<>]+"  # as words() in copy.mjs
 WORDS_PER_SEC = 2.5  # as scripts/studio/copy.mjs (a test keeps them equal)
 PLAN_KEYS = (
     "project",
@@ -25,9 +27,12 @@ SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives
 
 
 def word_count(say: str) -> int:
-    return sum(
-        1 for t in re.split(r"[\s\-\u2013\u2014/\u2026,.;:!?()\"]+", say) if re.search(r"[^\W_]", t)
-    )  # words() in copy.mjs
+    return len(words(say))
+
+
+def words(say: str) -> list[str]:
+    """Tokens with a letter or digit, split on spaces and punctuation but not apostrophes (any script)."""
+    return [t for t in re.split(WORD_SPLIT, unicodedata.normalize("NFC", say)) if re.search(r"[^\W_]", t)]
 
 
 def scene_seconds(say: str, scene: str) -> float:
