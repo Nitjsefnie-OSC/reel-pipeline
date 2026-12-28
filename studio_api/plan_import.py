@@ -25,7 +25,7 @@ SHOT_KEYS = ("say", "proves", "beat")  # scene keys the shot owns; "scene" lives
 
 
 def word_count(say: str) -> int:
-    return len(re.findall(r"[A-Za-z0-9'\u2019]+", say))  # words() in copy.mjs
+    return len(re.findall(r"(?:[^\W_]|['\u2019])+", say))  # words() in copy.mjs
 
 
 def scene_seconds(say: str, scene: str) -> float:

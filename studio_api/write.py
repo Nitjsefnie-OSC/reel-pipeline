@@ -59,7 +59,9 @@ class Beat(_Step):
 
 
 class Outline(_Step):
-    core_promise: str = Field(max_length=100)  # the one line the video is built around
+    core_promise: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+    ]  # the one line the video is built around
     audience: str
     problem: str
     hook: str
@@ -416,7 +418,9 @@ def _assemble(
         "openQuestions": open_questions,
     }
     problems: list[str] = []
-    known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
+    known = _numbers(
+        f"{run.brief.brief} {run.research} {target:g} {outline.core_promise}"
+    )  # the whole research, not the prompt's cut
     for s in shots:
         screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
         quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen

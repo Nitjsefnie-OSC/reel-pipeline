@@ -40,7 +40,7 @@ export const beatWords = (b) =>
     : b.voice.max_words;
 
 export const words = (s) =>
-  (String(s || "").match(/[A-Za-z0-9'’]+/g) || []).length;
+  (String(s || "").match(/[\p{L}\p{N}'’]+/gu) || []).length;
 
 /** Estimated narration seconds of one line / of the whole storyboard. */
 export const lineSec = (say) => words(say) / WORDS_PER_SEC + SCENE_OVERHEAD_SEC;

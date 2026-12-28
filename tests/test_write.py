@@ -195,6 +195,9 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
     assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
     assert _numbers("1.50 a cup") == {"1.5"} and _norm("Go.") not in _norm("A logo appears")
     assert _norm("Café") == " café "
+    from studio_api.plan_import import word_count
+
+    assert word_count("Qué difícil es aprender también") == 5 and word_count("Это моя строка") == 3
 
 
 def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:
