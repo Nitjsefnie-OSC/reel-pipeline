@@ -221,7 +221,7 @@ const Garments: React.FC<{
       {c.outfit === "robe" && (
         // shoulders to the ground, the sides bowing out a little, the hem bowing up so it never dips below the feet
         <path
-          d={`M${sh(-22)} L${sh(22)} Q${f(hem.x + hem.w * 0.8)},${f(midY)} ${f(hem.x + hem.w)},${f(hem.y)} Q${f(hem.x)},${f(hem.y - 2)} ${f(hem.x - hem.w)},${f(hem.y)} Q${f(hem.x - hem.w * 0.8)},${f(midY)} ${sh(-22)} Z`}
+          d={`M${sh(-22)} L${sh(22)} Q${f(hem.x + hem.w + 4)},${f(midY)} ${f(hem.x + hem.w)},${f(hem.y)} Q${f(hem.x)},${f(hem.y - 2)} ${f(hem.x - hem.w)},${f(hem.y)} Q${f(hem.x - hem.w - 4)},${f(midY)} ${sh(-22)} Z`}
         />
       )}
       {c.headwear === "scarf" && (
