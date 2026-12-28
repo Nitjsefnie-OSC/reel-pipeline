@@ -92,7 +92,13 @@ def test_the_approve_page_shows_the_shots_and_approves(service: Service) -> None
     client = TestClient(create_app(service, TOKEN), base_url=BASE)
     page = client.get(f"/approve/{P}").text
     h = service.get_plan(P).hash
-    assert h in page and "<td>s1</td>" in page and "legacy." in page and ">Approve plan</button>" in page
+    assert (
+        h in page
+        and "<td>s1</td>" in page
+        and "legacy." in page
+        and ">Approve plan</button>" in page
+        and "read them yourself" in page
+    )
     assert '<button id="ok" onclick="approve()" >' in page
     assert client.post(f"/api/projects/{P}/request-approval", headers=PAGE).status_code == 200
     r = client.post(f"/api/projects/{P}/approve", content=json.dumps({"hash": h}), headers=PAGE)
