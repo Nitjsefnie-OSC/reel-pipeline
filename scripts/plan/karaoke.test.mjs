@@ -113,8 +113,5 @@ test("a character no vendored face covers is reported, so the render fails inste
   assert.deepEqual(uncoveredChars("یہ", ["Inter"], FONT_FACES), ["ی", "ہ"]);
   assert.deepEqual(uncoveredChars("Hi 🚀", ["Inter"], FONT_FACES), ["🚀"]);
   assert.equal(uncoveredChars("Hi", ["Arial"], FONT_FACES).length, 2); // not vendored
-});
-
-test("every face in src/fontManifest.ts has its file under public/", () => {
-  for (const f of FONT_FACES) assert.ok(existsSync(`public/${f.file}`), f.file);
+  for (const f of FONT_FACES) assert.ok(existsSync(`public/${f.file}`), f.file); // and every face's file is there
 });

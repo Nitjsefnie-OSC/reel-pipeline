@@ -47,14 +47,19 @@ export const KaraokeCaption: React.FC<{
     .split(",")
     .map((f) => f.trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
-  // Inter last: digits, punctuation and Latin names in an Urdu line set in a script font
   const families = [
     ...new Set([...named, ...(script ? [script] : []), INTER_FONT]),
   ];
+  // Inter last (digits in an Urdu line); Latin letters and symbols (→ Ł ₹) may fall back, other scripts and emoji fail
   const missing = uncoveredChars(text, families, FONT_FACES);
-  if (missing.length)
+  const fatal = missing.filter((c) =>
+    /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
+  );
+  if (missing.length > fatal.length)
+    console.warn(`caption.karaoke: a system font draws ${missing.join(" ")}`);
+  if (fatal.length)
     throw new Error(
-      `caption.karaoke: no vendored font (${families.join(", ")}) has ${missing.map((c) => `"${c}" U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase()}`).join(", ")}; add the font under public/fonts (scripts/fonts/vendor-fonts.mjs)`,
+      `caption.karaoke: no vendored font (${families.join(", ")}) has ${fatal.join(" ")}; add one under public/fonts (scripts/fonts/vendor-fonts.mjs)`,
     );
   const fontFamily = families.map((f) => `"${f}"`).join(", ");
   const pages = chunkPages(
