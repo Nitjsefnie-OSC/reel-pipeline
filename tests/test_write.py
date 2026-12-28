@@ -191,6 +191,7 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
     assert _sensitive("Is Ramadan fasting healthy?") == ["religion", "health"] and _sensitive("bitcoin") == [
         "money"
     ]
+    assert _sensitive("How to read the Qur'an") == ["religion"] == _sensitive("Buddhist calm")
     assert _numbers("1,000 users, steps 1, 2, 3") == {"1000", "1", "2", "3"} == _numbers("1000 users: 1,2,3")
     assert _numbers("1.50 a cup") == {"1.5"} and _norm("Go.") not in _norm("A logo appears")
     assert _norm("Café") == " café "

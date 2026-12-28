@@ -29,14 +29,15 @@ HISTORY = 10  # other projects' newest plans whose variants are avoided (critiqu
 Role = Literal["hook", "proof", "payoff", "close"]  # as Sequence.fits
 # shortcut: English keywords, not a classifier (critique 2, C4); upgrade when the C4-T1 test set exists.
 SENSITIVE = {
-    "religion": r"islam\w*|muslims?|quran\w*|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?"
+    "religion": r"islam\w*|muslims?|qur['\u2019]?an\w*|koran|sharia|buddh\w*|cathol\w*|sikh\w*|judais\w*"
+    r"|hadiths?|allah|gods?|church\w*|bibl\w*|christian\w*|jews?"
     r"|jewish|hindu\w*|ramadan|mosques?|jesus|torah|pray\w*|halal|haram|fatwas?|sins?|sinful|scholars?"
     r"|religio\w*|faiths?",
     "health": r"health|healthy|healthcare|surger\w*|disease\w*|cure\w*|medic\w*|doctor\w*|symptom\w*"
-    r"|cancer|diet\w*|vaccin\w*|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*",
+    r"|cancer|diet\w*|vaccin\w*|depress\w*|anxiety|therap\w*|treatment\w*|pregnan\w*|drugs?|ibuprofen",
     "law": r"laws?|lawyers?|legal\w*|attorneys?|immigration|lawsuits?|visas?|divorce\w*",
     "money": r"invest|investing|investments?|investors?|stocks?|crypto\w*|bitcoin|loans?|debts?|financ\w*"
-    r"|trading|mortgages?|tax|taxes|taxed|taxation",
+    r"|trading|mortgages?|savings|retire\w*|pension\w*|tax|taxes|taxed|taxation",
 }
 
 
