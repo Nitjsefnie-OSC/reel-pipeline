@@ -123,6 +123,14 @@ def _norm(s: str) -> str:
     return " " + " ".join(words) + " "
 
 
+def _repeats(line: str, screen: str) -> bool:
+    """Whether a shot's screen says its beat's voice line again: the same words, or most of a longer line."""
+    said, shown = _norm(line).split(), set(_norm(screen).split())
+    if len(said) < 3:  # "Stop." inside "a hand raised to signal stop" is not a repeat
+        return bool(said) and said == _norm(" ".join(re.findall(r'"([^"]*)"', screen))).split()
+    return sum(w in shown for w in said) >= 0.8 * len(said)
+
+
 def _numbers(s: str) -> set[str]:
     # shortcut: digits only, not spelled numbers ("seven"); scripts/studio/numbers.mjs reads both, and the
     # claim ledger (critique 2, C3) replaces this check.
@@ -422,15 +430,14 @@ def _assemble(
     }
     problems: list[str] = []
     known = _numbers(f"{run.brief.brief} {run.research}")  # the whole research, not the prompt's cut
-    for s in shots:
+    for s, b in zip(shots, beat_of, strict=True):
         screen = str(s["layers"][0]["params"]["shows"]).replace("\u201c", '"').replace("\u201d", '"')
         quoted = " ".join(re.findall(r'"([^"]*)"', screen))  # the words on screen
         text = f"{s.get('say', '')} {quoted}"  # the words heard or read
         problems += [
             f'shot {s["id"]}: the number "{d}" is not in the brief or facts' for d in _numbers(text) - known
         ]
-        said = _norm(s.get("say", ""))  # a short line inside a longer quote adds words: not a repeat
-        if said.strip() and (said == _norm(quoted) or (len(said.split()) >= 4 and said in _norm(quoted))):
+        if _repeats(lines[b], screen):
             problems.append(f"shot {s['id']}: the screen repeats the voice line; show new words")
     if _norm(outline.core_promise) not in _norm(lines[-1]):
         problems.append(f'the last line must say the core promise word for word: "{outline.core_promise}"')

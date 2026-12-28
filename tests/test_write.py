@@ -205,6 +205,13 @@ def test_sensitive_words_and_numbers_match_whole_words_and_one_number_form() -> 
         and _numbers("٢٠ days") == {"20"}
     )
     assert _norm("stay safe") in _norm("Remember: 'Stay safe'.")
+    from studio_api.write import _repeats
+
+    line = "We yawn to cool down our overheating brains."
+    assert _repeats(line, line) and _repeats(line, "Our brains overheat; we yawn to cool down.")
+    assert not _repeats(line, "A doodle brain with a thermometer") and not _repeats(
+        "Stop.", "A hand signals stop"
+    )
 
 
 def test_a_fixed_problem_leaves_no_writer_check(tmp_path: Path) -> None:
