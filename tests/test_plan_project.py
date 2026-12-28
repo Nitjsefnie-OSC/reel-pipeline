@@ -125,10 +125,11 @@ def test_an_agent_reads_the_plan_and_approves_it_over_mcp(service: Service) -> N
     )
 
 
-def test_a_plan_with_nan_is_invalid_and_voids_an_approval(service: Service) -> None:
+@pytest.mark.parametrize("number", ["NaN", "1e999"])
+def test_a_plan_with_nan_is_invalid_and_voids_an_approval(service: Service, number: str) -> None:
     service.request_approval(P, "agent", "mcp")
     service.approve(P, service.get_plan(P).hash, "", "human", "http")
-    (service.root / P / "plan.json").write_text('{"shots": [{"durSec": NaN}]}', "utf8")
+    (service.root / P / "plan.json").write_text('{"shots": [{"durSec": ' + number + "}]}", "utf8")
     with pytest.raises(StudioError) as e:
         service.get_plan(P)
     assert e.value.code == "INVALID" and service.store.state(P) == ProjectState.IN_REVIEW

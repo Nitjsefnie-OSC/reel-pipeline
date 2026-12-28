@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import math
 import os
 import re
 import subprocess
@@ -54,6 +55,12 @@ KIND_FILES: dict[Kind, str] = {"storyboard": "storyboard.json", "plan": "plan.js
 
 def _no_constant(name: str) -> None:
     raise ValueError(f"{name} is not a JSON number")
+
+
+def _finite(text: str) -> float:
+    if not math.isfinite(v := float(text)):  # 1e999 is inf, which the hash cannot encode
+        raise ValueError(f"{text} is out of range")
+    return v
 
 
 def _kind_of(folder: Path) -> Kind | None:
@@ -264,7 +271,7 @@ class Service:
         """plan.json as written and its hash; refused unless it validates as a plan."""
         path = self._folder(slug) / "plan.json"
         try:
-            data = json.loads(path.read_text("utf8"), parse_constant=_no_constant)  # NaN can't be hashed
+            data = json.loads(path.read_text("utf8"), parse_constant=_no_constant, parse_float=_finite)
             load_plan(data)
         except (OSError, ValueError) as e:  # ValidationError is a ValueError
             raise StudioError("INVALID", 400, f"{slug}/plan.json is not a valid plan", str(e)[-2000:]) from e
