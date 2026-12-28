@@ -30,12 +30,16 @@ const fontsFor = (text: string) => {
   return script ? [script, INTER_FONT] : [INTER_FONT];
 };
 
-/** A label's width in Inter (or its script font) at `size`; a character no vendored font has fails loudly, never tofu. */
+/** A label's width in Inter (or its script font) at `size`; a letter of a script no vendored font has fails loudly. */
 export function textWidth(text: string, size: number, weight: number) {
   const fonts = fontsFor(text);
   const missing = uncoveredChars(text, fonts, FONT_FACES);
-  if (missing.length)
-    throw new Error(`diagram label: no vendored font has ${missing.join(" ")}`);
+  // as caption.karaoke: Latin letters and symbols may fall back to a system font, other scripts and emoji fail
+  const fatal = missing.filter((c) =>
+    /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
+  );
+  if (fatal.length)
+    throw new Error(`diagram label: no vendored font has ${fatal.join(" ")}`);
   return measureText({
     text,
     fontFamily: fonts.map((f) => `"${f}"`).join(", "),
