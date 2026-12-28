@@ -244,7 +244,7 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
             what = f"""<p>Plan <code>{h}</code> · state <b>{state}</b>.</p>
 <table border="1" cellpadding="4" style="border-collapse:collapse">
 <tr><th>shot</th><th>say</th><th>blocks</th><th>length</th></tr>{rows}</table>
-<p>The policy and fact checks don't run on a plan's say lines yet (#390): read them yourself.</p>"""
+<p>The policy and fact checks don't run on a plan's say lines yet: read them yourself.</p>"""  # until #390
         else:
             sb = service.get_storyboard(slug)
             c = service.check(slug)
