@@ -209,8 +209,9 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
 });
 test("crowd: each back row stands high enough that its heads clear the row in front", () => {
-  // head top and radius from the rig for the stickman and the doodle (the biggest head); the ±6% height jitter
-  // and the highlight's 1.08 are left out: they nudge single figures, the rows still clear by more than a radius
+  // head top and radius from the rig for the stickman and the doodle (the biggest head). This tests the nominal
+  // clearance: the ±6% height jitter and the highlight's 1.08 can shrink it for one pair, where the half-column
+  // stagger of odd rows keeps the back head visible
   const stand = poseAt("stand", [], 0).angles;
   const looks = [
     { r: 25, body: undefined },
