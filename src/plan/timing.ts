@@ -55,8 +55,19 @@ export function voiceCues(
   const { shots } = planTiming(plan);
   return plan.shots.flatMap((shot, i) => {
     if (!shot.audio) return [];
-    if (/^[a-z]+:|^[\\/]/i.test(shot.audio))
-      throw new Error(`shot ${shot.id}: audio must be a path under public/`);
-    return [{ ...shots[i], src: shot.audio }];
+    return [
+      { ...shots[i], src: publicPath(`shot ${shot.id}: audio`, shot.audio) },
+    ];
   });
+}
+
+/** plan.music.track (a path under public/, e.g. library/music/launch-120bpm.wav), or null for no music. */
+export const musicTrack = (plan: Pick<Plan, "music">): string | null =>
+  plan.music?.track ? publicPath("music.track", plan.music.track) : null;
+
+// staticFile() takes paths under public/; a URL, drive or absolute path would fail late, at render.
+function publicPath(what: string, path: string): string {
+  if (/^[a-z]+:|^[\\/]/i.test(path))
+    throw new Error(`${what} must be a path under public/`);
+  return path;
 }

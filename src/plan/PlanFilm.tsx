@@ -10,14 +10,23 @@ import {
 } from "remotion";
 import { waitForFonts } from "../fonts";
 import { Block } from "./blocks";
-import { canvasFor, planFps, planTiming, voiceCues } from "./timing";
+import { MusicBed } from "../kit/motion";
+import {
+  canvasFor,
+  musicTrack,
+  planFps,
+  planTiming,
+  voiceCues,
+} from "./timing";
 import type { Plan, PlanFilmProps } from "./types";
 
 /** Renders plan.json directly: shots back to back (cuts), each shot's layers stacked in order
  * (a legacy layer is opaque: it hides the layers under it). */
 export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
-  const { width, height } = useVideoConfig();
+  const { width, height, fps } = useVideoConfig();
   const timing = planTiming(plan);
+  const voice = voiceCues(plan);
+  const music = musicTrack(plan);
   return (
     <AbsoluteFill style={{ backgroundColor: "#0B0B0C" }}>
       <Series>
@@ -47,7 +56,7 @@ export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
           );
         })}
       </Series>
-      {voiceCues(plan).map((cue) => (
+      {voice.map((cue) => (
         <Sequence
           key={`voice-${cue.id}-${cue.from}`}
           name={`Voice ${cue.id}`}
@@ -58,6 +67,16 @@ export const PlanFilm: React.FC<PlanFilmProps> = ({ plan }) => {
           <Audio src={staticFile(cue.src)} />
         </Sequence>
       ))}
+      {music ? (
+        <MusicBed
+          src={music}
+          voice={voice.map((c) => ({
+            frame: c.from,
+            src: c.src,
+            durationSec: c.durationInFrames / fps,
+          }))}
+        />
+      ) : null}
     </AbsoluteFill>
   );
 };

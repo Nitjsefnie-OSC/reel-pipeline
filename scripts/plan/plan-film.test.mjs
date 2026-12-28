@@ -2,7 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { canvasFor, planTiming, voiceCues } from "../../src/plan/timing.ts";
+import {
+  canvasFor,
+  musicTrack,
+  planTiming,
+  voiceCues,
+} from "../../src/plan/timing.ts";
 import {
   legacyBlockIds,
   lookupBlock,
@@ -152,4 +157,21 @@ test("params: a value of the wrong type falls back to the block's default", () =
     push: 0.08,
     shadow: false,
   });
+});
+
+test("music track: a path under public/, none when unset, URLs refused", () => {
+  const base = { format: { aspect: "9:16" }, shots: [] };
+  assert.equal(musicTrack(base), null);
+  assert.equal(musicTrack({ ...base, music: { track: "" } }), null);
+  assert.equal(
+    musicTrack({
+      ...base,
+      music: { track: "library/music/launch-120bpm.wav" },
+    }),
+    "library/music/launch-120bpm.wav",
+  );
+  assert.throws(
+    () => musicTrack({ ...base, music: { track: "C:/m.wav" } }),
+    /public\//,
+  );
 });
