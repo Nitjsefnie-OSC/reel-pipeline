@@ -32,6 +32,7 @@ from studio_api.service import (
     BuildStatus,
     CheckResult,
     EditResult,
+    PlanView,
     PolicyReport,
     ProjectSummary,
     QaReport,
@@ -134,6 +135,10 @@ def create_app(service: Service, token: str, port: int = API_PORT) -> FastAPI:
     def save_storyboard(slug: str, body: SaveBody, request: Request) -> EditResult:
         same_site(request)
         return service.save_storyboard(slug, body.storyboard, body.hash, actor_of(request), "http")
+
+    @app.get("/api/projects/{slug}/plan")
+    def get_plan(slug: str) -> PlanView:
+        return service.get_plan(slug)
 
     @app.post("/api/projects/{slug}/compose")
     def compose(slug: str, body: ComposeBody, request: Request) -> EditResult:

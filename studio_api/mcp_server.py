@@ -26,6 +26,7 @@ from studio_api.service import (
     BuildStatus,
     CheckResult,
     EditResult,
+    PlanView,
     PolicyReport,
     ProjectSummary,
     QaReport,
@@ -59,7 +60,8 @@ def create_server(service: Service) -> FastMCP:
     @mcp.tool
     def list_projects() -> list[ProjectSummary]:
         """Every project, its state (drafting, in_review, approved, building, ...) and its kind. A "sheet" (an
-        image storyboard) only supports request_approval: it has no scenes to get and nothing to build."""
+        image storyboard) only supports request_approval: it has no scenes to get and nothing to build.
+        A "plan" is read with get_plan; approve_under_delegation takes its hash."""
         return call(service.list_projects)
 
     @mcp.tool
@@ -93,6 +95,11 @@ def create_server(service: Service) -> FastMCP:
         return call(service.edit_scene, slug, scene_id, changes, "agent", "mcp")
 
     @mcp.tool
+    def get_plan(slug: str) -> PlanView:
+        """A plan project's plan.json (shots: id, layers of blocks, say, durSec/durBeats), hash and state."""
+        return call(service.get_plan, slug)
+
+    @mcp.tool
     def check_renderable(slug: str) -> CheckResult:
         """What blocks approval (errors, blockers) and what only warns."""
         return call(service.check, slug)
@@ -104,9 +111,10 @@ def create_server(service: Service) -> FastMCP:
 
     @mcp.tool
     def approve_under_delegation(slug: str, storyboard_hash: str) -> Approval:
-        """Approve the storyboard with this hash, only while a person's delegation is active (granted with
-        `python -m studio_api.delegation grant --hours N`). Refused (FORBIDDEN) without one: then ask the
-        person with request_approval. Logged as approve_delegated by the agent."""
+        """Approve the storyboard with this hash (a plan: its hash from get_plan), only while a person's
+        delegation is active (granted with `python -m studio_api.delegation grant --hours N`). Refused
+        (FORBIDDEN) without one: then ask the person with request_approval. Logged as approve_delegated by
+        the agent."""
         return call(service.approve, slug, storyboard_hash, "delegated", "agent", "mcp", "approve_delegated")
 
     @mcp.tool

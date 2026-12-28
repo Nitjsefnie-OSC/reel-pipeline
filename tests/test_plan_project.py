@@ -1,15 +1,19 @@
 """Plan projects (issue #383): plan.json approved like a storyboard, by a person or under their delegation."""
 
+import asyncio
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from fastmcp import Client
 from test_plan import plan  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
 from studio_api.delegation import grant
 from studio_api.delegation import main as delegation_main
+from studio_api.mcp_server import create_server
 from studio_api.models import Approval, ProjectState, load
 from studio_api.plan_ops import plan_hash
 from studio_api.service import Service, StudioError
@@ -98,3 +102,23 @@ def test_storyboard_only_calls_say_it_is_a_plan_project(service: Service) -> Non
     with pytest.raises(StudioError, match="is a plan project") as e:
         service.get_storyboard(P)
     assert e.value.code == "INVALID"
+
+
+def test_an_agent_reads_the_plan_and_approves_it_over_mcp(service: Service) -> None:
+    async def steps(client: Client[Any]) -> Any:
+        await client.call_tool("request_approval", {"slug": P})
+        h = (await client.call_tool("get_plan", {"slug": P})).structured_content["hash"]
+        args = {"slug": P, "storyboard_hash": h}
+        return (await client.call_tool("approve_under_delegation", args)).structured_content
+
+    async def go() -> Any:
+        async with Client(create_server(service)) as client:
+            return await steps(client)
+
+    grant(service.root, 1)
+    approval = asyncio.run(go())
+    assert approval["hash"] == service.get_plan(P).hash and approval["approvedBy"] == "agent"
+    assert (
+        TestClient(create_app(service, TOKEN), base_url=BASE).get(f"/api/projects/{P}/plan").json()["state"]
+        == "approved"
+    )
