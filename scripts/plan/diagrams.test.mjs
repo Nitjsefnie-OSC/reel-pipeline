@@ -83,7 +83,10 @@ test("chart rows: a bad value drops its own row only, labels stay on their bars,
   ]);
   assert.deepEqual(chartRows("x", [], 6), []); // nothing made up
   assert.equal(chartRows([1, 2, 3, 4, 5, 6, 7], [], 6).length, 6);
-  assert.deepEqual([0.25, 4.6, 1200, 1 / 3].map(decimalsOf), [2, 1, 0, 2]);
+  assert.deepEqual(
+    [0.25, 4.6, 1200, 1 / 3, 0.001].map(decimalsOf),
+    [2, 1, 0, 2, 3],
+  );
 });
 
 test("the callout label sits on the roomier side, below the point when it is near the top", () => {

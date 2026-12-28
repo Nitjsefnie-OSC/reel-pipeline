@@ -220,6 +220,7 @@ const diagram =
   ({ params, durationInFrames }) => (
     <Diagram
       p={paramsOf<DiagramProps["p"]>(id, params)}
+      raw={params}
       durationInFrames={durationInFrames}
     />
   );

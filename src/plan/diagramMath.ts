@@ -31,8 +31,10 @@ export function chartRows(values: unknown, labels: unknown, max: number) {
 }
 
 /** A value as the chart shows it: its own decimals, at most 2 (0.25 → "0.25", 4.6 → "4.6", 1200 → "1200"). */
-export const decimalsOf = (v: number) =>
-  Math.min(2, (String(v).split(".")[1] ?? "").length);
+export function decimalsOf(v: number) {
+  const d = (String(v).split(".")[1] ?? "").length;
+  return v !== 0 && Math.abs(v) < 0.01 ? Math.min(4, d || 4) : Math.min(2, d); // 0.001 stays 0.001
+}
 
 export const clampTo = (v: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(v) ? v : lo));

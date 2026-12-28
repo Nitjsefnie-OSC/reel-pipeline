@@ -1,7 +1,5 @@
-import { measureText } from "@remotion/layout-utils";
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
-import { INTER_FONT } from "../fonts";
 import { EASE, prog } from "../kit/motion";
 import {
   calloutLabel,
@@ -19,6 +17,7 @@ import {
   Label,
   Stage,
   Stroke,
+  textWidth,
 } from "./diagrams";
 
 /** The diagrams that show a measure: two sides compared, a value on a dial, a pointed-at part, a bar chart. */
@@ -62,7 +61,7 @@ export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
             c.side === winner ? (
               <Stroke
                 key={k}
-                d={`M${(k ? mid : A.left) + A.label * 0.5},${top + rowH * 0.85} h${colW - A.label * 0.5}`}
+                d={`M${(k ? mid : A.left) + (A.right - A.left) / 4 - colW / 2 + A.label * 0.5},${top + rowH * 0.85} h${colW - A.label}`}
                 at={starts[0] + DRAW}
                 color={p.ink}
                 w={stroke * 1.6}
@@ -97,11 +96,14 @@ export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
 };
 
 /** A half-dial that fills to `value` (0-100) while the number counts up, the label under it. */
-export const Gauge: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
+export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const value = clampTo(Number(p.value), 0, 100);
+  const given = raw.value ?? p.value; // "75" is fine; "lots" draws nothing rather than the default
+  const real =
+    typeof given === "string" && given.trim() ? Number(given) : given;
+  const value = clampTo(Number(real), 0, 100); // the arc; the number prints as given
   const r = Math.min((A.right - A.left) / 2, (A.bottom - A.top) * 0.55) * 0.85;
   const cx = (A.left + A.right) / 2;
   const cy = (A.top + A.bottom) / 2 + r * 0.25;
@@ -120,6 +122,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const [x1, y1] = pt(1);
   const [xv, yv] = pt((value / 100) * t);
   const w = A.label * 0.35;
+  if (typeof real !== "number" || !Number.isFinite(real)) return null;
   return (
     <Stage
       svg={
@@ -151,7 +154,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
         color={p.ink}
         maxWidth={r * 1.6}
       >
-        {(value * t).toFixed(decimalsOf(value))}
+        {(real * t).toFixed(decimalsOf(real))}
         {String(p.unit)}
       </Label>
       <Label
@@ -213,6 +216,7 @@ export const Callout: React.FC<DiagramProps> = ({ p }) => {
         size={A.label}
         color={p.ink}
         maxWidth={width * 0.44}
+        maxLines={3}
       >
         {String(p.label)}
       </Label>
@@ -221,11 +225,11 @@ export const Callout: React.FC<DiagramProps> = ({ p }) => {
 };
 
 /** Up to 6 horizontal bars growing in turn, one row each: label, bar, value at its end; the largest bar in ink. */
-export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
+export const Chart: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const rows = chartRows(p.values, p.labels, 6);
+  const rows = chartRows(raw.values ?? p.values, raw.labels ?? p.labels, 6);
   const values = rows.map((r) => Math.max(0, r.value));
   const n = values.length;
   const starts = staggerStarts(n, durationInFrames, fps);
@@ -233,21 +237,19 @@ export const Chart: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
   const rowH = Math.min(A.label * 2, (A.bottom - A.top) / n);
   const top = A.top + (A.bottom - A.top - rowH * n) / 2;
   const barH = A.label * 0.55;
-  const labelW = rows.some((r) => r.label) ? (A.right - A.left) * 0.26 : 0;
+  const widestLabel = Math.max(
+    0,
+    ...rows.map((r) => textWidth(r.label, A.label, 600)),
+  );
+  const labelW = widestLabel
+    ? Math.min((A.right - A.left) * 0.4, widestLabel + A.label * 0.4)
+    : 0;
   const x0 = A.left + labelW;
   const shown = (i: number, t: number) =>
     `${(rows[i].value * t).toFixed(decimalsOf(rows[i].value))}${String(p.unit)}`;
   const widest = Math.max(
     0,
-    ...values.map(
-      (_, i) =>
-        measureText({
-          text: shown(i, 1),
-          fontFamily: INTER_FONT,
-          fontSize: A.label,
-          fontWeight: "800",
-        }).width,
-    ),
+    ...values.map((_, i) => textWidth(shown(i, 1), A.label, 800)),
   );
   // the bars leave room for the longest value (down to half the row, then the value shrinks or ellipsizes)
   const full = Math.max(
