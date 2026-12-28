@@ -201,5 +201,8 @@ test("skeleton body proportions: shorter limbs and torso give a big-headed figur
   assert.ok(doodle.hip.y > plain.hip.y, "the hip sits lower on short legs");
   const ratio = (2 * headR) / -(doodle.head.y - headR);
   assert.ok(ratio > 0.3 && ratio < 0.45, `head is ${ratio} of the figure`);
-  assert.deepEqual(skeleton(a, 25, 0, undefined), plain); // no body: unchanged
+  // no body: the stand pose's joints are where the rig put them before proportions existed
+  const near = (v, want) => Math.abs(v - want) < 1e-6;
+  assert.ok(near(plain.hip.y, -91.314246) && near(plain.neck.y, -149.314246));
+  assert.ok(near(plain.head.y, -177.314246) && near(plain.handF.x, 19.215766));
 });
