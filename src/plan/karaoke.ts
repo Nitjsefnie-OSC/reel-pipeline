@@ -127,8 +127,8 @@ const inRange = (cp: number, unicodeRange: string) =>
   });
 
 /**
- * The characters of `text` that no loaded face of `families` covers (whitespace aside), so a caption fails loudly
- * instead of drawing tofu. shortcut: checks each face's declared unicode-range, not the font's own glyph table;
+ * The characters of `text` that no loaded face of `families` covers (whitespace aside), so a caption shows a placeholder
+ * naming them instead of drawing tofu. shortcut: checks each face's declared unicode-range, not the font's own glyph table;
  * read the woff2 cmap if a subset ever drops letters inside its range.
  */
 export function uncoveredChars(

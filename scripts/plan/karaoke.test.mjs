@@ -100,7 +100,7 @@ test("RTL and script fonts: most letters decide; Urdu letters pick Nastaliq, oth
   assert.equal(scriptFont("Fast and safe"), null);
 });
 
-test("a character no vendored face covers is reported, so the render fails instead of drawing tofu", () => {
+test("a character no vendored face covers is reported, so the block shows a placeholder instead of tofu", () => {
   assert.deepEqual(uncoveredChars("Fast — safe", ["Inter"], FONT_FACES), []);
   assert.deepEqual(
     uncoveredChars(

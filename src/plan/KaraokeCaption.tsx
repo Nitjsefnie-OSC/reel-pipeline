@@ -50,12 +50,12 @@ export const KaraokeCaption: React.FC<{
   const families = [
     ...new Set([...named, ...(script ? [script] : []), INTER_FONT]),
   ];
-  // Inter last (digits in an Urdu line); Latin letters and symbols (→ Ł ₹) may fall back, other scripts and emoji fail
+  // Inter last (digits in an Urdu line); Latin letters and symbols (→ Ł ₹) may fall back, other scripts and emoji throw (a placeholder)
   const missing = uncoveredChars(text, families, FONT_FACES);
   const fatal = missing.filter((c) =>
     /\p{Extended_Pictographic}|[^\P{L}\p{Script=Latin}]/u.test(c),
   );
-  if (missing.length > fatal.length)
+  if (frame === 0 && missing.length > fatal.length)
     console.warn(`caption.karaoke: a system font draws ${missing.join(" ")}`);
   if (fatal.length)
     throw new Error(
