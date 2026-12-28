@@ -22,23 +22,30 @@ import {
 
 /** The diagrams that show a measure: two sides compared, a value on a dial, a pointed-at part, a bar chart. */
 
+/** A text param as the plan wrote it, or "": these blocks never show the example text from blocks.json. */
+const text = (v: unknown) => (typeof v === "string" ? v : "");
+
 /** Two columns side by side (before/after, A vs B), split by a line; the winner's title is underlined in ink. */
-export const Compare: React.FC<DiagramProps> = ({ p, durationInFrames }) => {
+export const Compare: React.FC<DiagramProps> = ({
+  p,
+  raw,
+  durationInFrames,
+}) => {
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
   const cols = [
     {
-      title: String(p.leftTitle),
-      items: strings(p.leftItems, [], 3),
+      title: text(raw.leftTitle),
+      items: strings(raw.leftItems, [], 3),
       side: "left",
     },
     {
-      title: String(p.rightTitle),
-      items: strings(p.rightItems, [], 3),
+      title: text(raw.rightTitle),
+      items: strings(raw.rightItems, [], 3),
       side: "right",
     },
   ];
-  const side = String(p.winner).trim().toLowerCase();
+  const side = text(raw.winner).trim().toLowerCase();
   const winner = side === "left" || side === "right" ? side : "";
   const rows = 1 + Math.max(...cols.map((c) => c.items.length));
   const starts = staggerStarts(rows, durationInFrames, fps);
@@ -100,7 +107,7 @@ export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const given = raw.value ?? p.value; // "75" is fine; "lots" draws nothing rather than the default
+  const given = raw.value; // "75" is fine; missing or "lots" draws nothing, never a default number
   const real =
     typeof given === "string" && given.trim() ? Number(given) : given;
   const value = clampTo(Number(real), 0, 100); // the arc; the number prints as given
@@ -153,9 +160,9 @@ export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
         weight={800}
         color={p.ink}
         maxWidth={r * 1.6}
+        oneLine
       >
-        {(real * t).toFixed(decimalsOf(real))}
-        {String(p.unit)}
+        {`${(real * t).toFixed(decimalsOf(real))}${text(raw.unit)}`}
       </Label>
       <Label
         x={cx}
@@ -167,14 +174,14 @@ export const Gauge: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
         maxWidth={r * 2.2}
         oneLine
       >
-        {String(p.label)}
+        {text(raw.label)}
       </Label>
     </Stage>
   );
 };
 
 /** A label joined by a leader line to a point (x, y as shares of the frame): dot, then line, then label. */
-export const Callout: React.FC<DiagramProps> = ({ p }) => {
+export const Callout: React.FC<DiagramProps> = ({ p, raw }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const A = diagramArea(width, height);
@@ -218,7 +225,7 @@ export const Callout: React.FC<DiagramProps> = ({ p }) => {
         maxWidth={width * 0.44}
         maxLines={3}
       >
-        {String(p.label)}
+        {text(raw.label)}
       </Label>
     </Stage>
   );
@@ -229,7 +236,7 @@ export const Chart: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const A = diagramArea(width, height);
-  const rows = chartRows(raw.values ?? p.values, raw.labels ?? p.labels, 6);
+  const rows = chartRows(raw.values, raw.labels, 6);
   const values = rows.map((r) => Math.max(0, r.value));
   const n = values.length;
   const starts = staggerStarts(n, durationInFrames, fps);
@@ -246,7 +253,7 @@ export const Chart: React.FC<DiagramProps> = ({ p, raw, durationInFrames }) => {
     : 0;
   const x0 = A.left + labelW;
   const shown = (i: number, t: number) =>
-    `${(rows[i].value * t).toFixed(decimalsOf(rows[i].value))}${String(p.unit)}`;
+    `${(rows[i].value * t).toFixed(decimalsOf(rows[i].value))}${text(raw.unit)}`;
   const widest = Math.max(
     0,
     ...values.map((_, i) => textWidth(shown(i, 1), A.label, 800)),
