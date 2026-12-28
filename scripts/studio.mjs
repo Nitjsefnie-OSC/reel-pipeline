@@ -130,7 +130,7 @@ function printStatus(slug) {
 
 async function build(slug) {
   const dir = projectDir(slug);
-  if (isPlanProject(dir)) return buildPlan(slug, dir);
+  if (isPlanProject(dir)) return await buildPlan(slug, dir);
   loadProject(slug);
   const sb = readJSON(path.join(dir, "storyboard.json"));
   const approval = readJSON(path.join(dir, "approval.json"));
@@ -225,9 +225,11 @@ async function build(slug) {
 }
 
 /** A plan project: the approved plan.json, voiced and timed (studio_api.plan_timing), rendered by PlanFilm. */
-function buildPlan(slug, dir) {
+async function buildPlan(slug, dir) {
   auditLog(["check", slug]); // the log's last approve must name this plan.json, as for a storyboard
   lockOrExit(); // plan_timing writes public/build/; it sees REEL_BUILD_LOCK and does not lock again
+  await unloadModels(); // the writer's GPU memory goes to the voice
+  if (!args["no-qa"]) console.log("Note: plan builds run no QA yet.");
   const runId = process.env.STUDIO_BUILD_RUN || auditLog(["begin", slug]);
   const finish = (code) => {
     if (!process.env.STUDIO_BUILD_RUN)
@@ -248,7 +250,9 @@ function buildPlan(slug, dir) {
       if (!timed) finish(t.status || 1);
       plan = readJSON(timed);
     }
-    const { out, args: render } = planRender(dir, slug, plan);
+    const { out, args: render } = planRender(dir, slug, plan, new Date(), {
+      quick: Boolean(args.quick),
+    });
     const r = spawnSync(process.execPath, render, {
       cwd: ROOT,
       stdio: "inherit",

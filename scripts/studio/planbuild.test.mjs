@@ -31,6 +31,13 @@ test("each render gets its own timestamped file and PlanFilm props", () => {
   assert.deepEqual(JSON.parse(fs.readFileSync(r.props, "utf8")), {
     plan: { shots: [] },
   });
-  assert.deepEqual(r.args.slice(-3), ["PlanFilm", r.out, `--props=${r.props}`]);
+  assert.deepEqual(r.args.slice(-3), ["PlanFilm", r.out, `--props=${r.props}`]); // no --scale
   assert.notEqual(planRender(dir, "demo", {}, new Date(+at + 1)).out, r.out);
+});
+
+test("a --quick plan render is quarter size and named -270p", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plan-"));
+  const r = planRender(dir, "demo", {}, new Date(0), { quick: true });
+  assert.match(r.out, /demo-1970-01-01T00-00-00-000Z-270p\.mp4$/);
+  assert.equal(r.args.at(-1), "--scale=0.25");
 });

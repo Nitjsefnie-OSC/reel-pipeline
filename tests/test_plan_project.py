@@ -213,7 +213,7 @@ def test_only_the_approved_plan_can_be_built(service: Service) -> None:
     )
     with pytest.raises(StudioError) as e:  # approval.json alone is not proof
         service.check_buildable(P, {})
-    assert e.value.code == "NOT_APPROVED"
+    assert e.value.code == "NOT_APPROVED" and "current plan" in e.value.message
 
 
 def test_an_approved_plan_build_is_logged(service: Service) -> None:

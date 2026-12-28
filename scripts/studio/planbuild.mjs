@@ -17,9 +17,16 @@ export function timedPlanPath(stdout) {
   return m ? m[1].trim() : null;
 }
 
-/** renders/<slug>-<time>.mp4 (never overwritten), its props file and the Remotion CLI arguments. */
-export function planRender(dir, slug, plan, now = new Date()) {
-  const name = `${slug}-${now.toISOString().replace(/[:.]/g, "-")}`;
+/** renders/<slug>-<time>.mp4 (never overwritten; -270p for a quarter-size --quick check), its props file
+ * and the Remotion CLI arguments. */
+export function planRender(
+  dir,
+  slug,
+  plan,
+  now = new Date(),
+  { quick = false } = {},
+) {
+  const name = `${slug}-${now.toISOString().replace(/[:.]/g, "-")}${quick ? "-270p" : ""}`;
   const out = path.join(dir, "renders", `${name}.mp4`);
   const props = path.join(dir, "renders", `${name}.props.json`);
   fs.mkdirSync(path.dirname(out), { recursive: true });
@@ -28,6 +35,13 @@ export function planRender(dir, slug, plan, now = new Date()) {
   return {
     out,
     props,
-    args: [cli, "render", "PlanFilm", out, `--props=${props}`],
+    args: [
+      cli,
+      "render",
+      "PlanFilm",
+      out,
+      `--props=${props}`,
+      ...(quick ? ["--scale=0.25"] : []),
+    ],
   };
 }

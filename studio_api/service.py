@@ -827,7 +827,8 @@ class Service:
         ]
         logged = approves[-1].payload.get("hash") if approves else None
         if not approval.exists() or load(Approval, approval).hash != current or logged != current:
-            raise StudioError("NOT_APPROVED", 409, "approve the current storyboard first", approve_url(slug))
+            what = "storyboard" if sb is not None else "plan"
+            raise StudioError("NOT_APPROVED", 409, f"approve the current {what} first", approve_url(slug))
         if _stage_running(folder):
             raise StudioError("STALE", 409, "a stage is rewriting the storyboard; build when it finishes")
         if sb is not None:  # shortcut: the policy judges storyboards only (as at a plan's request_approval)
