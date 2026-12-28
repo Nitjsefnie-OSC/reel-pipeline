@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 from test_plan import plan  # pytest puts tests/ on sys.path
 
 from studio_api.app import create_app
@@ -172,3 +173,20 @@ def test_the_plan_routes_read_and_edit(service: Service) -> None:
     r = client.post(f"/api/projects/{P}/plan", json={"ops": [SAY], "hash": view["hash"]})
     assert r.status_code == 200 and r.json()["state"] == "drafting"
     assert client.get(f"/api/projects/{P}/plan").json()["plan"]["shots"][0]["say"] == SAY["value"]
+    assert (
+        client.post(f"/api/projects/{P}/plan", json={"ops": [SAY], "hash": view["hash"]}).status_code == 409
+    )
+    bad = {"ops": [{"op": "remove", "shot": "nope"}], "hash": service.get_plan(P).hash}
+    assert client.post(f"/api/projects/{P}/plan", json=bad).status_code == 400
+
+
+def test_an_agent_edits_the_plan_over_mcp(service: Service) -> None:
+    async def go() -> Any:
+        async with Client(create_server(service)) as client:
+            h = (await client.call_tool("get_plan", {"slug": P})).structured_content["hash"]
+            done = await client.call_tool("edit_plan", {"slug": P, "ops": [SAY], "plan_hash": h})
+            with pytest.raises(ToolError, match="STALE"):
+                await client.call_tool("edit_plan", {"slug": P, "ops": [SAY], "plan_hash": h})
+            return done.structured_content
+
+    assert asyncio.run(go())["hash"] == service.get_plan(P).hash
