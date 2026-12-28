@@ -85,6 +85,7 @@ const USAGE = `studio: make a launch video locally. Story first, visuals only af
                                                          brief -> plan.json in small local-model steps (resumes)
   node scripts/studio.mjs script   <slug>                approved storyboard -> video.json
   node scripts/studio.mjs build    <slug> [--no-qa] [--quick]   voice, images, music, render, QA
+                                   (a plan project: voice + PlanFilm render into renders/, no QA yet)
   node scripts/studio.mjs qa       <slug>                re-run the QA report
 
 Projects live in out/projects/<slug>/. Details: README.md.`;
