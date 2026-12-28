@@ -308,7 +308,9 @@ export const BubbleLayer: React.FC<{ params: Record<string, unknown> }> = ({
     fps,
     config: SPRING.pop,
   });
-  const tail = bubbleTail(w, h, tx, ty, stroke); // null: the tip is inside the bubble, no tail
+  // null: the tip is inside the bubble, no tail; the thought cloud is drawn at w/2.3, so its tail test uses that size
+  const shape = thought ? 1 / 1.15 : 1;
+  const tail = bubbleTail(w * shape, h * shape, tx, ty, stroke);
   const pts = (ps: P[]) =>
     ps.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`);
   const text = str(params.text, ""); // a number is dropped upstream: paramsOf keeps only the default's type
